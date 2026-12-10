@@ -14,10 +14,11 @@ if (major < 22 || (major === 22 && minor < 13)) {
 }
 
 function run(command, args) {
-  const result = spawnSync(command, args, { stdio: ["inherit", "pipe", "inherit"] });
+  const result = spawnSync(command, args, { stdio: ["inherit", "pipe", "pipe"] });
   if (result.error) console.error(result.error.message);
   if (result.status !== 0) {
     if (result.stdout?.length) process.stderr.write(result.stdout);
+    if (result.stderr?.length) process.stderr.write(result.stderr);
     process.exit(result.status ?? 1);
   }
 }
@@ -64,7 +65,7 @@ async function startBackend() {
 }
 
 try {
-  web = await preview({ root: "frontend", logLevel: "warn" });
+  web = await preview({ root: "frontend", logLevel: "silent" });
   if (stopping) {
     await web.close();
   } else if (await startBackend() && !stopping) {
