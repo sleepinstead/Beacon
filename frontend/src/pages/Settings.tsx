@@ -1,4 +1,4 @@
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { NumberField } from "@base-ui/react/number-field";
 import { AlertDialog } from "@base-ui/react/alert-dialog";
@@ -61,10 +61,6 @@ function AboutBeacon() {
   </Group>;
 }
 
-function getChanges<T extends object>(draft: Partial<T>, original: T | null): Partial<T> {
-  return Object.fromEntries(Object.entries(draft).filter(([key, value]) => !Object.is(original?.[key as keyof T], value))) as Partial<T>;
-}
-
 function Confirm({ open, onOpenChange, title, children, action, danger, onConfirm, busy }: {
   open: boolean; onOpenChange: (open: boolean) => void; title: string; children: ReactNode; action: string;
   danger?: boolean; onConfirm: () => void; busy?: boolean;
@@ -97,41 +93,97 @@ export function SettingsPage({ config, preferences, online, monitoring, save, cl
   const tab = settingsTabs.find(([key]) => key === query.get("tab"))?.[0] ?? "general";
   const [engineEdits, setEngineEdits] = useState<Partial<EngineSettings>>({});
   const [browserEdits, setBrowserEdits] = useState<Partial<Preferences>>({});
-  const [saving, setSaving] = useState(false);
+  const [savingCount, setSavingCount] = useState(0);
   const [feedback, setFeedback] = useState("");
   const [confirmRetention, setConfirmRetention] = useState(false);
+  const [pendingRetention, setPendingRetention] = useState<number | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
   const [clearing, setClearing] = useState(false);
   const [clearError, setClearError] = useState("");
   const [clearMessage, setClearMessage] = useState("");
+  const saveQueue = useRef<Promise<void>>(Promise.resolve());
+  const saveSequence = useRef(0);
+  const latestEdit = useRef(new Map<string, number>());
   const engine: EngineSettings | null = config ? { ...config, ...engineEdits } : null;
   const browser = { ...preferences, ...browserEdits };
-  const engineChanges = getChanges(engineEdits, config);
-  const browserChanges = getChanges(browserEdits, preferences);
-  const engineDirty = Object.keys(engineChanges).length > 0;
-  const dirty = engineDirty || Object.keys(browserChanges).length > 0;
-  const shorten = Boolean(config && engine && engine.retention < config.retention);
+  const saving = savingCount > 0;
   const preset = engine ? presets.find(([, values]) => rules.every(([key]) => values[key] === engine[key]))?.[0] : undefined;
   const invalid = (key: NumericSetting) => !engine || !Number.isInteger(engine[key]) || engine[key] < minimum(key) || engine[key] > max[key];
-  const invalidCount = engineDirty && (Object.keys(max) as NumericSetting[]).some(invalid);
-  const cannotSave = invalidCount || (engineDirty && !online);
 
-  const changeBrowser = <T extends keyof Preferences>(key: T, value: Preferences[T]) => { setFeedback(""); setBrowserEdits(c => ({ ...c, [key]: value })); };
-  const changeEngine = (edits: Partial<EngineSettings>) => { setFeedback(""); setEngineEdits(c => ({ ...c, ...edits })); };
-  const discard = () => { setEngineEdits({}); setBrowserEdits({}); setFeedback(""); };
+  useEffect(() => {
+    if (!config) return;
+    setEngineEdits(current => Object.fromEntries(Object.entries(current).filter(([key, value]) => !Object.is(config[key as keyof EngineSettings], value))));
+  }, [config]);
+  useEffect(() => {
+    setBrowserEdits(current => Object.fromEntries(Object.entries(current).filter(([key, value]) => !Object.is(preferences[key as keyof Preferences], value))));
+  }, [preferences]);
 
-  async function apply() {
-    if (saving || !dirty || cannotSave) return;
-    setSaving(true); setFeedback("");
-    try { await save(engineChanges, browserChanges); discard(); }
-    catch (error) { setFeedback((error as Error).message); }
-    finally { setSaving(false); }
+  function queueSave(enginePatch: Partial<EngineSettings>, browserPatch: Partial<Preferences>) {
+    if (!Object.keys(enginePatch).length && !Object.keys(browserPatch).length) return;
+    const sequence = ++saveSequence.current;
+    for (const key of Object.keys(enginePatch)) latestEdit.current.set(`engine:${key}`, sequence);
+    for (const key of Object.keys(browserPatch)) latestEdit.current.set(`browser:${key}`, sequence);
+    setSavingCount(count => count + 1);
+    setFeedback("");
+    const task = saveQueue.current.catch(() => {}).then(async () => {
+      try {
+        await save(enginePatch, browserPatch);
+      } catch (error) {
+        setEngineEdits(current => {
+          const next = { ...current };
+          for (const [key, value] of Object.entries(enginePatch)) {
+            if (latestEdit.current.get(`engine:${key}`) === sequence && Object.is(next[key as keyof EngineSettings], value)) delete next[key as keyof EngineSettings];
+          }
+          return next;
+        });
+        setBrowserEdits(current => {
+          const next = { ...current };
+          for (const [key, value] of Object.entries(browserPatch)) {
+            if (latestEdit.current.get(`browser:${key}`) === sequence && Object.is(next[key as keyof Preferences], value)) delete next[key as keyof Preferences];
+          }
+          return next;
+        });
+        setFeedback((error as Error).message);
+      } finally {
+        setSavingCount(count => Math.max(0, count - 1));
+      }
+    });
+    saveQueue.current = task;
   }
 
-  function submit(event: FormEvent) {
-    event.preventDefault();
-    if (shorten && dirty && !invalidCount && !saving) { setConfirmRetention(true); return; }
-    void apply();
+  const changeBrowser = <T extends keyof Preferences>(key: T, value: Preferences[T]) => {
+    setBrowserEdits(current => ({ ...current, [key]: value }));
+    queueSave({}, { [key]: value });
+  };
+  const previewEngine = (edits: Partial<EngineSettings>) => {
+    setFeedback("");
+    setEngineEdits(current => ({ ...current, ...edits }));
+  };
+  const changeEngine = (edits: Partial<EngineSettings>) => {
+    if (!engine || online !== true) return;
+    const next = { ...engine, ...edits };
+    for (const key of Object.keys(edits) as NumericSetting[]) {
+      if (Object.hasOwn(max, key) && (!Number.isInteger(next[key]) || next[key] < minimum(key) || next[key] > max[key])) return;
+    }
+    setEngineEdits(current => ({ ...current, ...edits }));
+    if (edits.retention !== undefined && config && edits.retention < config.retention) {
+      setPendingRetention(edits.retention);
+      setConfirmRetention(true);
+      return;
+    }
+    queueSave(edits, {});
+  };
+
+  function cancelRetention() {
+    if (pendingRetention !== null) {
+      setEngineEdits(current => {
+        const next = { ...current };
+        if (Object.is(next.retention, pendingRetention)) delete next.retention;
+        return next;
+      });
+    }
+    setPendingRetention(null);
+    setConfirmRetention(false);
   }
 
   async function clearRecordedData() {
@@ -150,7 +202,9 @@ export function SettingsPage({ config, preferences, online, monitoring, save, cl
     const bad = Object.hasOwn(engineEdits, key) && invalid(key);
     return <div className="numfield-wrap">
       <NumberField.Root className="numfield" data-invalid={bad || undefined} value={Number.isNaN(engine[key]) ? null : engine[key]}
-        min={minimum(key)} max={max[key]} step={1} onValueChange={value => changeEngine({ [key]: value ?? Number.NaN })}>
+        min={minimum(key)} max={max[key]} step={1} disabled={online !== true}
+        onValueChange={value => previewEngine({ [key]: value ?? Number.NaN })}
+        onValueCommitted={value => changeEngine({ [key]: value ?? Number.NaN })}>
         <NumberField.Group className="numfield-group">
           <NumberField.Decrement className="numfield-step" aria-label={`Decrease ${name}`}><Minus size={13} aria-hidden="true" /></NumberField.Decrement>
           <NumberField.Input className="numfield-input num" aria-label={name} aria-invalid={bad} />
@@ -166,12 +220,11 @@ export function SettingsPage({ config, preferences, online, monitoring, save, cl
 
   return <div className="page page-settings">
     <PageHead title="Settings" description="How Beacon captures, detects, scores and keeps your traffic.">
-      {(tab !== "about" || dirty || saving) && <span className="saved-pill" data-dirty={dirty} role="status">
-        {dirty ? <i aria-hidden="true" /> : <CheckCheck size={15} aria-hidden="true" />}{saving ? "Saving…" : dirty ? "Unsaved changes" : "All changes saved"}
-      </span>}
+      <span className="saved-pill" data-error={Boolean(feedback) || undefined} role="status">
+        {saving ? <i aria-hidden="true" /> : <CheckCheck size={15} aria-hidden="true" />}{saving ? "Saving…" : feedback ? "Save failed" : "Saved automatically"}
+      </span>
     </PageHead>
-    <form noValidate onSubmit={submit}>
-      <fieldset className="set-fields" disabled={saving}>
+      <div className="set-fields">
         <Tabs className="set-tabs" label="Settings sections" value={tab} items={tabs}
           onChange={next => setQuery(next === "general" ? {} : { tab: next }, { replace: true })}>
           <TabPanel value="general" className="set-panel">
@@ -191,7 +244,7 @@ export function SettingsPage({ config, preferences, online, monitoring, save, cl
                   items={[["all", "Whole session"], ["minute", "Last minute"]]} />
               </Row>
               {engine && <Row label="Demo pace" description={demoPaceDescriptions[engine.demoPace]}>
-                <Segmented label="Demo pace" value={engine.demoPace} onChange={value => changeEngine({ demoPace: value })}
+                <Segmented label="Demo pace" value={engine.demoPace} disabled={online !== true} onChange={value => changeEngine({ demoPace: value })}
                   items={[["observational", "Relaxed"], ["presentation", "Presentation"], ["fast", "Fast"]]} />
               </Row>}
             </Group>
@@ -206,7 +259,7 @@ export function SettingsPage({ config, preferences, online, monitoring, save, cl
             <Group title="Thresholds" description="What triggers an alert within a rolling 10-second window.">
               {engine ? <>
                 <Row label="Sensitivity" description={preset ? "Pick a preset or tune each rule below." : "Custom values in use. A preset replaces all three."}>
-                  <Segmented label="Sensitivity preset" value={preset ?? ""} onChange={name => { const p = presets.find(([n]) => n === name); if (p) changeEngine(p[1]); }}
+                  <Segmented label="Sensitivity preset" value={preset ?? ""} disabled={online !== true} onChange={name => { const p = presets.find(([n]) => n === name); if (p) changeEngine(p[1]); }}
                     items={presets.map(([name]) => [name, name] as const)} />
                 </Row>
                 {rules.map(([key, name, description]) => <Row key={key} label={name} description={description}>{numeric(key, name, ruleUnits[key])}</Row>)}
@@ -224,7 +277,7 @@ export function SettingsPage({ config, preferences, online, monitoring, save, cl
               {engine ? <Row label="Keep sessions for" description="Finished sessions older than this are removed.">
                 <div className="retention">
                   {numeric("retention", "Session retention", "days")}
-                  <Segmented size="sm" label="Retention presets" value={[7, 30, 90].includes(engine.retention) ? String(engine.retention) : ""}
+                  <Segmented size="sm" label="Retention presets" value={[7, 30, 90].includes(engine.retention) ? String(engine.retention) : ""} disabled={online !== true}
                     onChange={days => changeEngine({ retention: Number(days) })} items={[["7", "7d"], ["30", "30d"], ["90", "90d"]]} />
                 </div>
               </Row> : offlineNote("retention")}
@@ -241,20 +294,16 @@ export function SettingsPage({ config, preferences, online, monitoring, save, cl
             <AboutBeacon />
           </TabPanel>
         </Tabs>
-      </fieldset>
+      </div>
       {feedback && <p className="inline-error" role="alert"><TriangleAlert size={14} aria-hidden="true" />{feedback}</p>}
-      {dirty && <footer className="savebar" aria-label="Pending settings changes">
-        <span role="status">{cannotSave ? <TriangleAlert size={15} aria-hidden="true" /> : <i aria-hidden="true" />}
-          {invalidCount ? "Fix the highlighted values." : cannotSave ? "Reconnect the local backend to save." : "You have unsaved changes"}</span>
-        <div>
-          <button type="button" className="btn btn-ghost btn-sm" disabled={saving} onClick={discard}>Discard</button>
-          <button type="submit" className="btn btn-primary btn-sm" disabled={saving || cannotSave}>{saving ? "Saving…" : "Save changes"}</button>
-        </div>
-      </footer>}
-    </form>
-    <Confirm open={confirmRetention} onOpenChange={setConfirmRetention} title="Shorten session retention?" action="Save and apply"
-      onConfirm={() => { setConfirmRetention(false); void apply(); }}>
-      <p>Keeping sessions for {engine?.retention} days removes finished sessions older than that, with their traffic and alerts.</p>
+    <Confirm open={confirmRetention} onOpenChange={open => { if (!open) cancelRetention(); }} title="Shorten session retention?" action="Save and apply"
+      onConfirm={() => {
+        const retention = pendingRetention;
+        setConfirmRetention(false);
+        setPendingRetention(null);
+        if (retention !== null) queueSave({ retention }, {});
+      }}>
+      <p>Keeping sessions for {pendingRetention ?? engine?.retention} days removes finished sessions older than that, with their traffic and alerts.</p>
     </Confirm>
     <Confirm open={confirmClear} onOpenChange={setConfirmClear} title="Clear the database?" action={clearing ? "Clearing…" : "Clear database"}
       danger busy={clearing} onConfirm={() => void clearRecordedData()}>

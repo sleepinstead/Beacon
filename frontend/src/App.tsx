@@ -180,8 +180,7 @@ export function App() {
       configRef.current = updated;
       setConfig(updated);
     }
-    const persisted = !Object.keys(browser).length || updatePreferences(browser);
-    notify([{ type: "success", title: persisted ? "Settings saved" : "Preferences updated for this tab" }]);
+    if (Object.keys(browser).length) updatePreferences(browser);
   }
 
   async function clearDatabase() {

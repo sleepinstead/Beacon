@@ -126,11 +126,6 @@
 @keyframes toast-countdown {
   to { transform: scaleX(0); }
 }
-@media (min-height: 481px) {
-  :root:has(.savebar) .toast-stack {
-    --toast-clearance: calc(20px + 60px + 8px);
-  }
-}
 @media (max-width: 640px) {
   .toast-stack { --toast-gutter: 12px; }
   .toast-action, .toast-next { min-block-size: 44px; }
