@@ -1,0 +1,51 @@
+*, *::before, *::after { box-sizing: border-box; }
+html { background: var(--canvas); -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  font-family: var(--font);
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--ink);
+  background: var(--canvas);
+  font-feature-settings: "cv11", "ss01";
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+h1, h2, h3, h4, p, dl, dd, ul, ol, figure { margin: 0; }
+ul, ol { padding: 0; list-style: none; }
+h1, h2, h3, h4 { font-weight: 600; letter-spacing: -0.01em; }
+a { color: inherit; text-decoration: none; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; background: none; border: 0; padding: 0; }
+button:disabled { cursor: not-allowed; }
+code, .mono { font-family: var(--mono); font-size: 0.92em; letter-spacing: -0.01em; }
+table { border-collapse: collapse; width: 100%; }
+svg { display: block; flex: none; }
+.num { font-variant-numeric: tabular-nums; }
+::selection { background: var(--data-soft); }
+
+:focus { outline: none; }
+:focus-visible { outline: 2px solid var(--data); outline-offset: 2px; border-radius: var(--r-xs); }
+
+.visually-hidden {
+  position: absolute !important; width: 1px; height: 1px; overflow: hidden;
+  clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap;
+}
+.skip-link {
+  position: fixed; z-index: 100; top: 10px; left: 10px;
+  padding: 8px 12px; border-radius: var(--r-sm);
+  background: var(--ink); color: var(--ink-inverse); font-weight: 600;
+  transform: translateY(-160%);
+}
+.skip-link:focus-visible { transform: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; }
+}
+
+@media print {
+  html, body { background: #fff; }
+  .print-hide, .sidebar, .topbar, .toast-stack { display: none !important; }
+  .app { display: block !important; height: auto !important; }
+  .main { overflow: visible !important; height: auto !important; }
+}

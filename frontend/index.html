@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Local network traffic monitoring and intrusion detection." />
+  <title>Beacon</title>
+  <style>
+    html { background: var(--canvas, #f6f6f4); }
+    html[data-theme="dark"] { background: var(--canvas, #0d110f); }
+  </style>
+  <script>
+    // Apply the saved theme before the frontend bundle paints.
+    (() => {
+      let theme = "light";
+      try {
+        const current = localStorage.getItem("beacon-preferences") ?? localStorage.getItem("wire-preferences");
+        if (current === null && localStorage.getItem("itds-theme") === "dark") theme = "dark";
+        const saved = JSON.parse(current ?? localStorage.getItem("itds-preferences") ?? "null")?.theme;
+        if (saved === "dark" || saved === "light") theme = saved;
+        if (saved === "system") theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+      } catch {
+        // Keep the default or legacy theme if storage is unavailable or invalid.
+      }
+      document.documentElement.dataset.theme = theme;
+    })();
+  </script>
+</head>
+<body><div id="root"></div><script type="module" src="/src/main.tsx"></script></body>
+</html>
