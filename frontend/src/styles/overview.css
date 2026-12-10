@@ -94,7 +94,7 @@
   background: var(--surface-2);
 }
 .session-running-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; }
-.session-running-status { display: flex; align-items: center; min-inline-size: 0; font-size: 15px; line-height: 1.3; }
+.session-running-status { display: flex; align-items: center; min-inline-size: 0; margin-inline-start: 8px; font-size: 15px; line-height: 1.3; }
 .session-running-status strong { font-weight: 650; overflow-wrap: anywhere; }
 .session-elapsed { flex: none; text-align: end; }
 .session-elapsed dt, .session-running-details dt { color: var(--ink-2); font-size: 11px; }
