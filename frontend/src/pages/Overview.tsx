@@ -62,7 +62,6 @@ function SessionCard({ status, recording, busy, mode, setMode, act, summary, ins
       <div className="session-running">
         <div className="session-running-head">
           <div className="session-running-status" role="status">
-            {recording && <span className="session-recording-dot" aria-hidden="true" />}
             <strong>{recording ? (selection === "demo" ? "Generating traffic" : "Capturing packets") : status.error ? "Capture interrupted" : "Waiting for capture"}</strong>
           </div>
           <dl className="session-elapsed">
