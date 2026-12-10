@@ -63,9 +63,6 @@ export function Shell({ main, status, recording, online, alertCount, muted, soun
           <div><strong>{stateText}</strong>
             <span>{status.id !== null ? `Session #${status.id}` : online === false ? "Run npm run dev to reconnect" : "Start a session from Overview"}</span></div>
         </div>
-        <nav className="side-legal" aria-label="Legal">
-          {legalPages.map(({ path, label }) => <NavLink key={path} to={path}>{label}</NavLink>)}
-        </nav>
       </div>
     </aside>
     <div className="workspace">

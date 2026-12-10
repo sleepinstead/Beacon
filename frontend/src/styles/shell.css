@@ -66,7 +66,7 @@
   text-align: center;
 }
 
-.side-foot { display: grid; gap: 14px; margin-top: auto; }
+.side-foot { margin-top: auto; }
 .side-status {
   display: flex;
   gap: 10px;
@@ -89,9 +89,6 @@
 .side-status div { display: grid; gap: 1px; min-width: 0; }
 .side-status strong { font-size: 13px; font-weight: 600; }
 .side-status span { color: var(--ink-3); font-size: 12px; }
-.side-legal { display: flex; flex-wrap: wrap; gap: 4px 12px; padding: 0 8px; }
-.side-legal a { color: var(--ink-3); font-size: 12px; }
-.side-legal a:hover, .side-legal a[aria-current="page"] { color: var(--ink); }
 
 @keyframes breathe { 50% { box-shadow: 0 0 0 5px transparent; } }
 

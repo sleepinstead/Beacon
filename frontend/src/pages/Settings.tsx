@@ -1,13 +1,16 @@
 import { useState, type FormEvent, type ReactNode } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { NumberField } from "@base-ui/react/number-field";
 import { AlertDialog } from "@base-ui/react/alert-dialog";
-import { Bell, CheckCheck, Database, Gauge, Minus, Monitor, Moon, Plus, Radar, SlidersHorizontal, Sun, Trash2, TriangleAlert } from "lucide-react";
+import { ArrowRight, Bell, CheckCheck, Database, Gauge, Info, Minus, Monitor, Moon, Plus, Radar, SlidersHorizontal, Sun, Trash2, TriangleAlert } from "lucide-react";
+import { version } from "../../package.json";
+import { legalPages } from "../legal";
 import { ruleUnits, rules, scoringRules, type Config, type DemoPace, type EngineSettings, type Preferences, type Rule, type ScoreSetting } from "../preferences";
 import { PageHead, Segmented, TabPanel, Tabs } from "../components/ui";
 
 const tabs = [["general", <><SlidersHorizontal size={15} aria-hidden="true" />General</>], ["detection", <><Radar size={15} aria-hidden="true" />Detection</>],
-  ["scoring", <><Gauge size={15} aria-hidden="true" />Risk scoring</>], ["storage", <><Database size={15} aria-hidden="true" />Storage</>]] as const;
+  ["scoring", <><Gauge size={15} aria-hidden="true" />Risk scoring</>], ["storage", <><Database size={15} aria-hidden="true" />Storage</>],
+  ["about", <><Info size={15} aria-hidden="true" />About</>]] as const;
 type Tab = typeof tabs[number][0];
 
 const demoPaceDescriptions: Record<DemoPace, string> = {
@@ -37,6 +40,24 @@ function Row({ label, description, children }: { label: string; description: str
     <div className="set-copy"><strong>{label}</strong><p>{description}</p></div>
     <div className="set-control">{children}</div>
   </div>;
+}
+
+function AboutBeacon() {
+  return <Group title="About Beacon">
+    <div className="about-summary">
+      <div className="about-heading">
+        <h3>Local network monitoring</h3>
+        <span className="about-version num">Version {version}</span>
+      </div>
+      <p>Beacon monitors traffic on your computer and flags unusual activity. Use Live capture on macOS or Ubuntu, or start a Demo session to explore simulated traffic and alerts.</p>
+      <p>Session summaries and alerts are stored on this computer.</p>
+    </div>
+    <nav className="about-links" aria-label="Beacon policies">
+      {legalPages.map(({ path, title }) => <Link className="btn btn-outline btn-sm" key={path} to={path}>
+        {title}<ArrowRight size={14} aria-hidden="true" />
+      </Link>)}
+    </nav>
+  </Group>;
 }
 
 function getChanges<T extends object>(draft: Partial<T>, original: T | null): Partial<T> {
@@ -144,9 +165,9 @@ export function SettingsPage({ config, preferences, online, monitoring, save, cl
 
   return <div className="page page-settings">
     <PageHead title="Settings" description="How Beacon captures, detects, scores and keeps your traffic.">
-      <span className="saved-pill" data-dirty={dirty} role="status">
+      {(tab !== "about" || dirty || saving) && <span className="saved-pill" data-dirty={dirty} role="status">
         {dirty ? <i aria-hidden="true" /> : <CheckCheck size={15} aria-hidden="true" />}{saving ? "Saving…" : dirty ? "Unsaved changes" : "All changes saved"}
-      </span>
+      </span>}
     </PageHead>
     <form noValidate onSubmit={submit}>
       <fieldset className="set-fields" disabled={saving}>
@@ -214,6 +235,9 @@ export function SettingsPage({ config, preferences, online, monitoring, save, cl
               </Row>
               {clearMessage && <p className="muted set-offline" role="status">{clearMessage}</p>}
             </Group>
+          </TabPanel>
+          <TabPanel value="about" className="set-panel">
+            <AboutBeacon />
           </TabPanel>
         </Tabs>
       </fieldset>

@@ -124,6 +124,12 @@
 .set-control { flex: none; }
 .set-offline { padding: 16px 18px; font-size: 13px; }
 .retention { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
+.about-summary { display: grid; gap: 8px; padding: 16px 18px; }
+.about-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 16px; }
+.about-heading h3 { font-size: 15px; }
+.about-version { color: var(--ink-2); font-size: 12px; }
+.about-summary p { max-width: 65ch; color: var(--ink-2); font-size: 13.5px; }
+.about-links { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 18px; border-top: 1px solid var(--line); }
 
 .numfield-wrap { position: relative; display: flex; align-items: center; gap: 8px; }
 .numfield-group {
