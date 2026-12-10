@@ -100,7 +100,7 @@ export function AlertsPage({ alerts, config, activeId, open }: {
   const visible = events.filter(alert => filter === "all" || alert.severity === filter);
   const base = session ? `/alerts?session=${session}` : "/alerts";
 
-  return <div className="page">
+  return <div className="page page-alerts">
     <PageHead title="Alerts" description="Every detection Beacon has raised, and the rules that raise them." />
     <div className="toolbar">
       <Tabs label="Alerts views" value={view} items={[["events", "Events"], ["rules", "Rules"]]}
