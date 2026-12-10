@@ -1,8 +1,9 @@
 import { useEffect, useRef, type ReactNode, type RefObject } from "react";
-import { NavLink, useLocation, useSearchParams } from "react-router-dom";
+import { Link, NavLink, useLocation, useSearchParams } from "react-router-dom";
 import { Bell, ChevronRight, History, LayoutGrid, Settings2, Volume2, VolumeX, WifiOff } from "lucide-react";
 import { legalPages } from "../legal";
 import { sessionNumber, type Status } from "../lib/api";
+import { settingsTabs } from "../preferences";
 import { Tip } from "./ui";
 
 const nav = [
@@ -13,18 +14,49 @@ const nav = [
 ] as const;
 
 function Crumbs() {
-  const { pathname } = useLocation();
+  const { pathname: locationPath } = useLocation();
   const [query] = useSearchParams();
-  const page = nav.find(([path]) => path === pathname)?.[1] ?? legalPages.find(p => p.path === pathname)?.title ?? "Overview";
-  const session = sessionNumber(query.get("session"));
-  const report = query.get("report");
-  const tail = pathname === "/monitor" && session ? `Session #${session}`
-    : pathname === "/history" && report ? (report === "latest" ? "Latest report" : `Session #${report}`) : null;
+  const pathname = locationPath.toLowerCase().replace(/\/+$/, "");
+  const crumbs = [{ label: "Beacon", to: "/monitor" }];
+  const policy = legalPages.find(page => page.path === pathname);
+
+  if (policy) {
+    crumbs.push({ label: "Settings", to: "/settings" }, { label: "About", to: "/settings?tab=about" }, { label: policy.title, to: policy.path });
+  } else {
+    const page = nav.find(([path]) => path === pathname) ?? nav[0];
+    crumbs.push({ label: page[1], to: page[0] });
+
+    const session = sessionNumber(query.get("session"));
+    if (pathname === "/monitor" && session !== null) {
+      crumbs.push({ label: `Session #${session}`, to: `/monitor?session=${session}` });
+    }
+    if (pathname === "/history") {
+      const report = query.get("report");
+      const reportId = sessionNumber(report);
+      if (report === "latest" || reportId !== null) {
+        crumbs.push({ label: report === "latest" ? "Latest report" : `Session #${reportId}`, to: `/history?report=${report}` });
+      }
+    }
+    if (pathname === "/alerts") {
+      const alertsPath = session === null ? "/alerts" : `/alerts?session=${session}`;
+      if (session !== null) crumbs.push({ label: `Session #${session}`, to: alertsPath });
+      if (query.get("view") === "rules") {
+        crumbs.push({ label: "Rules", to: `${alertsPath}${session === null ? "?" : "&"}view=rules` });
+      }
+    }
+    if (pathname === "/settings") {
+      const tab = settingsTabs.find(([key]) => key !== "general" && key === query.get("tab"));
+      if (tab) crumbs.push({ label: tab[1], to: `/settings?tab=${tab[0]}` });
+    }
+  }
+
   return <nav className="crumbs" aria-label="Breadcrumb">
-    <span className="crumbs-root">Beacon</span>
-    <ChevronRight size={13} aria-hidden="true" />
-    {tail ? <NavLink to={pathname}>{page}</NavLink> : <span aria-current="page">{page}</span>}
-    {tail && <><ChevronRight size={13} aria-hidden="true" /><span aria-current="page">{tail}</span></>}
+    <ol>
+      {crumbs.map(({ label, to }, index) => <li key={label}>
+        {index > 0 && <ChevronRight size={13} aria-hidden="true" />}
+        {index === crumbs.length - 1 ? <span aria-current="page">{label}</span> : <Link to={to}>{label}</Link>}
+      </li>)}
+    </ol>
   </nav>;
 }
 

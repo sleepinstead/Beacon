@@ -114,10 +114,13 @@
   border-bottom: 1px solid var(--line);
   background: var(--surface);
 }
-.crumbs { display: flex; align-items: center; gap: 6px; min-width: 0; color: var(--ink-3); font-size: 13px; }
+.crumbs { min-width: 0; color: var(--ink-2); font-size: 13px; }
+.crumbs ol, .crumbs li { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.crumbs li:first-child { flex: none; }
 .crumbs svg { color: var(--ink-3); opacity: 0.7; }
-.crumbs a:hover { color: var(--ink); }
-.crumbs [aria-current="page"] { color: var(--ink); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.crumbs :is(a, [aria-current="page"]) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.crumbs a:is(:hover, :focus-visible) { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+.crumbs [aria-current="page"] { color: var(--ink); font-weight: 600; }
 .topbar-tools { display: flex; align-items: center; gap: 8px; }
 .topbar-offline {
   display: inline-flex; align-items: center; gap: 6px;

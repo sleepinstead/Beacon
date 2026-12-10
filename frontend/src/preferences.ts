@@ -16,6 +16,10 @@ export function showAlertPopup(filter: Preferences["popups"], severity: AlertSev
 export const ruleUnits: Record<Rule, string> = { ports: "ports", syn: "SYNs", spike: "packets" };
 export type Mode = "live" | "demo";
 export type Span = "minute" | "all";
+export const settingsTabs = [
+  ["general", "General"], ["detection", "Detection"], ["scoring", "Risk scoring"],
+  ["storage", "Storage"], ["about", "About"],
+] as const;
 export type DemoPace = "presentation" | "observational" | "fast";
 export const scoringRules = [
   ["scorePorts", rules[0][1]], ["scoreSyn", rules[1][1]], ["scoreSpike", rules[2][1]],

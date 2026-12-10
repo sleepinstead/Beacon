@@ -5,13 +5,14 @@ import { AlertDialog } from "@base-ui/react/alert-dialog";
 import { ArrowRight, Bell, CheckCheck, Database, Gauge, Info, Minus, Monitor, Moon, Plus, Radar, SlidersHorizontal, Sun, Trash2, TriangleAlert } from "lucide-react";
 import { version } from "../../package.json";
 import { legalPages } from "../legal";
-import { ruleUnits, rules, scoringRules, type Config, type DemoPace, type EngineSettings, type Preferences, type Rule, type ScoreSetting } from "../preferences";
+import { ruleUnits, rules, scoringRules, settingsTabs, type Config, type DemoPace, type EngineSettings, type Preferences, type Rule, type ScoreSetting } from "../preferences";
 import { PageHead, Segmented, TabPanel, Tabs } from "../components/ui";
 
-const tabs = [["general", <><SlidersHorizontal size={15} aria-hidden="true" />General</>], ["detection", <><Radar size={15} aria-hidden="true" />Detection</>],
-  ["scoring", <><Gauge size={15} aria-hidden="true" />Risk scoring</>], ["storage", <><Database size={15} aria-hidden="true" />Storage</>],
-  ["about", <><Info size={15} aria-hidden="true" />About</>]] as const;
-type Tab = typeof tabs[number][0];
+const tabIcons = { general: SlidersHorizontal, detection: Radar, scoring: Gauge, storage: Database, about: Info };
+const tabs = settingsTabs.map(([key, label]) => {
+  const Icon = tabIcons[key];
+  return [key, <><Icon size={15} aria-hidden="true" />{label}</>] as const;
+});
 
 const demoPaceDescriptions: Record<DemoPace, string> = {
   observational: "Simulated activity about every 12–18 seconds.",
@@ -93,7 +94,7 @@ export function SettingsPage({ config, preferences, online, monitoring, save, cl
   clearDatabase: () => Promise<number>;
 }) {
   const [query, setQuery] = useSearchParams();
-  const tab: Tab = tabs.some(([key]) => key === query.get("tab")) ? query.get("tab") as Tab : "general";
+  const tab = settingsTabs.find(([key]) => key === query.get("tab"))?.[0] ?? "general";
   const [engineEdits, setEngineEdits] = useState<Partial<EngineSettings>>({});
   const [browserEdits, setBrowserEdits] = useState<Partial<Preferences>>({});
   const [saving, setSaving] = useState(false);
