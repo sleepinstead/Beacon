@@ -92,8 +92,7 @@ export function Shell({ main, status, recording, online, alertCount, muted, soun
       <div className="side-foot">
         <div className="side-status" data-state={state} role="status">
           <i aria-hidden="true" />
-          <div><strong>{stateText}</strong>
-            <span>{status.id !== null ? `Session #${status.id}` : online === false ? "Run npm run dev to reconnect" : "Start a session from Overview"}</span></div>
+          <strong>{stateText}</strong>
         </div>
       </div>
     </aside>

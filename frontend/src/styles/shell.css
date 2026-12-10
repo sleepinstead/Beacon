@@ -69,26 +69,20 @@
 .side-foot { margin-top: auto; }
 .side-status {
   display: flex;
+  align-items: center;
   gap: 10px;
-  padding: 12px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-md);
-  background: var(--surface);
 }
 .side-status i {
   flex: none;
   width: 8px;
   height: 8px;
-  margin-top: 5px;
   border-radius: 50%;
   background: var(--ink-3);
 }
 .side-status[data-state="recording"] i { background: var(--ok); box-shadow: 0 0 0 3px var(--ok-soft); animation: breathe 2.4s ease-in-out infinite; }
 .side-status[data-state="waiting"] i { background: var(--medium); box-shadow: 0 0 0 3px var(--medium-soft); }
 .side-status[data-state="offline"] i { background: var(--high); box-shadow: 0 0 0 3px var(--high-soft); }
-.side-status div { display: grid; gap: 1px; min-width: 0; }
 .side-status strong { font-size: 13px; font-weight: 600; }
-.side-status span { color: var(--ink-3); font-size: 12px; }
 
 @keyframes breathe { 50% { box-shadow: 0 0 0 5px transparent; } }
 
