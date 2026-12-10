@@ -1,11 +1,10 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Dialog } from "@base-ui/react/dialog";
-import { Activity, ArrowUpRight, Check, Clock3, Copy, Gauge, Hash, Info, Network, Radio, ScanLine, ShieldAlert, X } from "lucide-react";
+import { Activity, ArrowUpRight, Check, Clock3, Copy, Gauge, Hash, Info, Network, X } from "lucide-react";
 import { detectionRules, num, threatDescriptions, when, type Alert } from "../lib/api";
+import { alertIcon } from "../lib/alertIcons";
 import { ModeChip, SeverityBadge } from "./ui";
-
-const ruleIcons = { ports: ScanLine, syn: Network, spike: Activity, echo: Radio, ssh: ShieldAlert };
 
 export function AlertDrawer({ alert, close }: { alert: Alert | null; close: () => void }) {
   const [shown, setShown] = useState<Alert | null>(alert);
@@ -13,7 +12,7 @@ export function AlertDrawer({ alert, close }: { alert: Alert | null; close: () =
   useEffect(() => { if (alert) { setShown(alert); setCopied(null); } }, [alert]);
   const current = alert ?? shown;
   const rule = current ? detectionRules.find(([key]) => key === current.rule) : undefined;
-  const Icon = current ? ruleIcons[current.rule] : Activity;
+  const Icon = current ? alertIcon(current.rule) : Activity;
   const ratio = current ? Math.min(1, current.threshold / Math.max(current.observed, current.threshold)) : 0;
 
   async function copySource() {

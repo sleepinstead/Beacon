@@ -1,11 +1,10 @@
 import { useMemo, useState, type CSSProperties } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { Activity, ArrowUpRight, CalendarClock, ChevronRight, Gauge, Hash, Network, Radio, ScanLine, ShieldAlert, Text, X } from "lucide-react";
+import { Activity, ArrowUpRight, CalendarClock, ChevronRight, Gauge, Hash, Network, Text, X } from "lucide-react";
 import { ruleUnits, echoThreshold, sshThreshold, type Config } from "../preferences";
 import { day, detectionRules, num, sessionNumber, useSummary, when, type Alert } from "../lib/api";
+import { alertIcon } from "../lib/alertIcons";
 import { Card, Empty, ModeChip, PageHead, Segmented, SeverityBadge, Tabs } from "../components/ui";
-
-const ruleIcons = { ports: ScanLine, syn: Network, spike: Activity, echo: Radio, ssh: ShieldAlert };
 
 /* Alerts over time, binned to hours or days: the reference's database chart card. */
 function AlertBars({ alerts }: { alerts: Alert[] }) {
@@ -72,7 +71,7 @@ export function AlertTable({ alerts, open }: { alerts: Alert[]; open: (a: Alert)
 function Rules({ config }: { config: Config | null }) {
   return <ul className="rules">
     {detectionRules.map(([key, name, description, severity]) => {
-      const Icon = ruleIcons[key];
+      const Icon = alertIcon(key);
       const threshold = key === "ssh" ? sshThreshold : key === "echo" ? echoThreshold : config?.[key];
       const unit = key === "ssh" ? "failed logins" : key === "echo" ? "echo requests" : ruleUnits[key];
       return <li key={key} className="card rule">

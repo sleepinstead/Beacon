@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent } from "react";
-import { Activity, ArrowUpRight, Check, ChevronRight, Info, TriangleAlert, X } from "lucide-react";
+import { Activity, ArrowUpRight, Check, ChevronRight, Info, TriangleAlert, X, type LucideIcon } from "lucide-react";
 import { AnimatePresence, LazyMotion, domAnimation, m, useIsPresent } from "motion/react";
 import "./styles/toasts.css";
 import { showAlertPopup, type Preferences } from "./preferences";
@@ -21,6 +21,7 @@ const easing: [number, number, number, number] = [0.25, 0.75, 0.6, 0.98];
 type NoticeDraft = {
   type: keyof typeof toastTypes;
   title: string;
+  icon?: LucideIcon;
   description?: string;
   score?: number;
   action?: { label: string; run: () => void };
@@ -51,7 +52,8 @@ function ToastCard({ notice, expanded, interactive, pending, stackPaused, dismis
   notice: Notice; expanded: boolean; interactive: boolean; pending: number; stackPaused: boolean;
   dismiss: (id: number) => void; measure: (id: number, height: number | null) => void; toggle: () => void;
 }) {
-  const { icon: Icon, timeout } = toastTypes[notice.type];
+  const { icon: DefaultIcon, timeout } = toastTypes[notice.type];
+  const Icon = notice.icon ?? DefaultIcon;
   const present = useIsPresent();
   const card = useRef<HTMLDivElement>(null);
   const remaining = useRef(timeout);
@@ -94,7 +96,9 @@ function ToastCard({ notice, expanded, interactive, pending, stackPaused, dismis
   }
 
   return <div ref={card} className="toast-card" data-type={notice.type} inert={!interactive || !present}>
-    <span className="toast-icon"><i><Icon size={11} strokeWidth={2.8} aria-hidden="true" /></i></span>
+    <span className="toast-icon" data-rule-icon={notice.icon ? "true" : undefined}>
+      <i><Icon size={notice.icon ? 17 : 11} strokeWidth={notice.icon ? 1.8 : 2.8} aria-hidden="true" /></i>
+    </span>
     <div className="toast-copy">
       {action ? <button type="button" className="toast-title toast-action" title={action.label}
         aria-label={`${notice.title}. ${action.label}`} onClick={() => { action.run(); dismiss(notice.id); }}>

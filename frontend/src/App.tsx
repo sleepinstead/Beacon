@@ -3,6 +3,7 @@ import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { ToastViewport, useToasts } from "./toasts";
 import { legalPages } from "./legal";
 import { loadPreferences, showAlertPopup, writePreferences, type Config, type EngineSettings, type Preferences } from "./preferences";
+import { alertIcon } from "./lib/alertIcons";
 import { api, modeLabel, sessionNumber, type Alert, type Saved, type Status } from "./lib/api";
 import { Shell } from "./components/Shell";
 import { AlertDrawer } from "./components/AlertDrawer";
@@ -99,6 +100,7 @@ export function App() {
           const visible = latest.filter(alert => showAlertPopup(prefsRef.current.popups, alert.severity));
           notify(visible.map(alert => ({
             type: alert.severity,
+            icon: alertIcon(alert.rule),
             score: alert.score,
             title: alert.title,
             description: `${alert.source} on a ${modeLabel(alert.mode).toLowerCase()} session`,
