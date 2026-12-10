@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { NumberField } from "@base-ui/react/number-field";
 import { AlertDialog } from "@base-ui/react/alert-dialog";
-import { ArrowRight, Bell, CheckCheck, Database, Gauge, Info, Minus, Monitor, Moon, Plus, Radar, SlidersHorizontal, Sun, Trash2, TriangleAlert } from "lucide-react";
+import { ArrowRight, Bell, Database, Gauge, Info, Minus, Monitor, Moon, Plus, Radar, SlidersHorizontal, Sun, Trash2, TriangleAlert } from "lucide-react";
 import { version } from "../../package.json";
 import { legalPages } from "../legal";
 import { ruleUnits, rules, scoringRules, settingsTabs, type Config, type DemoPace, type EngineSettings, type Preferences, type Rule, type ScoreSetting } from "../preferences";
@@ -93,7 +93,6 @@ export function SettingsPage({ config, preferences, online, monitoring, save, cl
   const tab = settingsTabs.find(([key]) => key === query.get("tab"))?.[0] ?? "general";
   const [engineEdits, setEngineEdits] = useState<Partial<EngineSettings>>({});
   const [browserEdits, setBrowserEdits] = useState<Partial<Preferences>>({});
-  const [savingCount, setSavingCount] = useState(0);
   const [feedback, setFeedback] = useState("");
   const [confirmRetention, setConfirmRetention] = useState(false);
   const [pendingRetention, setPendingRetention] = useState<number | null>(null);
@@ -106,7 +105,6 @@ export function SettingsPage({ config, preferences, online, monitoring, save, cl
   const latestEdit = useRef(new Map<string, number>());
   const engine: EngineSettings | null = config ? { ...config, ...engineEdits } : null;
   const browser = { ...preferences, ...browserEdits };
-  const saving = savingCount > 0;
   const preset = engine ? presets.find(([, values]) => rules.every(([key]) => values[key] === engine[key]))?.[0] : undefined;
   const invalid = (key: NumericSetting) => !engine || !Number.isInteger(engine[key]) || engine[key] < minimum(key) || engine[key] > max[key];
 
@@ -123,7 +121,6 @@ export function SettingsPage({ config, preferences, online, monitoring, save, cl
     const sequence = ++saveSequence.current;
     for (const key of Object.keys(enginePatch)) latestEdit.current.set(`engine:${key}`, sequence);
     for (const key of Object.keys(browserPatch)) latestEdit.current.set(`browser:${key}`, sequence);
-    setSavingCount(count => count + 1);
     setFeedback("");
     const task = saveQueue.current.catch(() => {}).then(async () => {
       try {
@@ -144,8 +141,6 @@ export function SettingsPage({ config, preferences, online, monitoring, save, cl
           return next;
         });
         setFeedback((error as Error).message);
-      } finally {
-        setSavingCount(count => Math.max(0, count - 1));
       }
     });
     saveQueue.current = task;
@@ -219,11 +214,7 @@ export function SettingsPage({ config, preferences, online, monitoring, save, cl
   const offlineNote = (what: string) => <p className="muted set-offline">{online === null ? "Loading settings…" : `Connect to the local backend to edit ${what}.`}</p>;
 
   return <div className="page page-settings">
-    <PageHead title="Settings" description="How Beacon captures, detects, scores and keeps your traffic.">
-      <span className="saved-pill" data-error={Boolean(feedback) || undefined} role="status">
-        {saving ? <i aria-hidden="true" /> : <CheckCheck size={15} aria-hidden="true" />}{saving ? "Saving…" : feedback ? "Save failed" : "Saved automatically"}
-      </span>
-    </PageHead>
+    <PageHead title="Settings" description="How Beacon captures, detects, scores and keeps your traffic." />
       <div className="set-fields">
         <Tabs className="set-tabs" label="Settings sections" value={tab} items={tabs}
           onChange={next => setQuery(next === "general" ? {} : { tab: next }, { replace: true })}>
