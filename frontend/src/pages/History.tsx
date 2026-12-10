@@ -66,7 +66,7 @@ export function HistoryPage({ sessions, activeId, open }: { sessions: Saved[]; a
   </div>;
 
   const rows = sessions.filter(s => filter === "all" || s.mode === filter);
-  return <div className="page">
+  return <div className="page page-history">
     <PageHead title="History" description="Past monitoring sessions. Open one to read its report or export it." />
     <div className="toolbar">
       <Tabs label="Session source" value={filter} onChange={setFilter} items={[["all", "All sessions"], ["demo", "Simulated"], ["live", "Live"]]} />
