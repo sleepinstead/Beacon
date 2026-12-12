@@ -13,6 +13,7 @@
 .page-alerts { max-width: none; padding-inline: clamp(32px, 3vw, 64px); }
 .page-history { max-width: none; padding-inline: clamp(32px, 3vw, 64px); }
 
+.alert-results { display: grid; grid-template-columns: minmax(0, 1fr); gap: inherit; min-width: 0; }
 .alerts-table { min-inline-size: 900px; }
 .alerts-table .col-detection { width: 23%; }
 .alerts-table .col-severity, .alerts-table .col-risk { width: 12%; }

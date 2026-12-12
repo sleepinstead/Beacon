@@ -196,7 +196,7 @@ export function OverviewPage({ status, recording, act, busy, defaults, openAlert
   const rate = summary && summary.elapsed > 0 ? summary.packets / summary.elapsed : null;
   const [dataValue, dataUnit] = bytesParts(summary?.bytes ?? 0);
 
-  return <div className="bento">
+  return <div key={inspecting ?? "overview"} className="bento">
     <h1 className="visually-hidden" tabIndex={-1}>Overview</h1>
     <Card className="b-chart" data-enter labelledBy="traffic-title" title="Traffic"
       meta={sessionId !== null ? `${metric === "packets" ? "Packets" : "Data"} ${perBucket}` : "No session"}

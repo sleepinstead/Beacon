@@ -230,7 +230,7 @@ export function App() {
         <Route path="/settings" element={<SettingsPage config={config} preferences={preferences} online={online}
           monitoring={status.id !== null || busy} save={saveSettings} clearDatabase={clearDatabase} />} />
         {legalPages.map(({ path, title, description, sections }) =>
-          <Route path={path} key={path} element={<div className="page page-narrow">
+          <Route path={path} key={path} element={<div key={path} className="page page-narrow">
             <PageHead title={title} description={description} />
             <article className="prose">
               {sections.map(([heading, copy]) => <section key={heading}><h2>{heading}</h2><p>{copy}</p></section>)}

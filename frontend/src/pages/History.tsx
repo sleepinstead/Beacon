@@ -59,7 +59,7 @@ export function HistoryPage({ sessions, activeId, open }: { sessions: Saved[]; a
   const completed = sessions.filter(s => s.ended !== null);
   const reportId = sessionNumber(query.get("report")) ?? (query.get("report") === "latest" ? completed[0]?.id : null) ?? null;
 
-  if (reportId !== null) return <div className="page page-doc">
+  if (reportId !== null) return <div key={reportId} className="page page-doc">
     <Link className="back" to="/history"><ArrowLeft size={15} aria-hidden="true" />All sessions</Link>
     <PageHead title={`Session #${reportId}`} />
     <Report key={reportId} id={reportId} open={open} />
@@ -72,7 +72,7 @@ export function HistoryPage({ sessions, activeId, open }: { sessions: Saved[]; a
       <Tabs label="Session source" value={filter} onChange={setFilter} items={[["all", "All sessions"], ["demo", "Simulated"], ["live", "Live"]]} />
       <span className="muted num">{num(rows.length)} {rows.length === 1 ? "session" : "sessions"}</span>
     </div>
-    {rows.length ? <div className="table-card" role="region" aria-label="Monitoring sessions" tabIndex={0}>
+    {rows.length ? <div key={filter} className="table-card view-panel" role="region" aria-label="Monitoring sessions" tabIndex={0}>
       <table className="dbtable history-table">
         <colgroup>
           <col className="col-session" /><col className="col-source" /><col className="col-started" />
@@ -98,7 +98,7 @@ export function HistoryPage({ sessions, activeId, open }: { sessions: Saved[]; a
             <FileText size={13} aria-hidden="true" />Open</Link> : <span className="muted">—</span>}</td>
         </tr>)}</tbody>
       </table>
-    </div> : <div className="card"><Empty title={sessions.length ? "No sessions from this source" : "No sessions yet"}
+    </div> : <div key={filter} className="card view-panel"><Empty title={sessions.length ? "No sessions from this source" : "No sessions yet"}
       action={sessions.length ? undefined : <Link className="btn btn-primary btn-sm" to="/monitor">Go to Overview</Link>}>
       {sessions.length ? "Choose another source to see the rest." : "Start monitoring on Overview to record your first session."}
     </Empty></div>}

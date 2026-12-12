@@ -110,16 +110,18 @@ export function AlertsPage({ alerts, config, activeId, open }: {
           items={[["all", "All"], ["high", "High"], ["medium", "Medium"], ["low", "Low"]]} />
       </div> : <Link className="btn btn-outline btn-sm" to="/settings?tab=detection">Edit thresholds<ArrowUpRight size={14} aria-hidden="true" /></Link>}
     </div>
-    {view === "rules" ? <Rules config={config} /> : error ? <p className="inline-error" role="alert">{error}</p>
-      : session && !summary ? <p className="muted" role="status">Loading session alerts…</p> : <>
-        <Card className="chart-card" title="Detections" labelledBy="detections-title"
-          meta={<><strong className="num big">{num(visible.length)}</strong> {filter === "all" ? "total" : `${filter} severity`}</>}>
-          {visible.length ? <AlertBars alerts={visible} /> : <div className="abars abars-empty" aria-hidden="true"><div className="abars-grid"><i /><i /><i /></div></div>}
-        </Card>
-        {visible.length ? <AlertTable alerts={visible} open={open} />
-          : <div className="card"><Empty title={events.length ? "No alerts at this severity" : "No alerts yet"}>
-            {events.length ? "Choose another severity to see the rest." : "Start a session from Overview. When a rule fires, the alert lands here."}
-          </Empty></div>}
-      </>}
+    <div key={`${session ?? "all"}-${view}`} className="alert-results view-panel">
+      {view === "rules" ? <Rules config={config} /> : error ? <p className="inline-error" role="alert">{error}</p>
+        : session && !summary ? <p className="muted" role="status">Loading session alerts…</p> : <>
+          <Card className="chart-card" title="Detections" labelledBy="detections-title"
+            meta={<><strong className="num big">{num(visible.length)}</strong> {filter === "all" ? "total" : `${filter} severity`}</>}>
+            {visible.length ? <AlertBars alerts={visible} /> : <div className="abars abars-empty" aria-hidden="true"><div className="abars-grid"><i /><i /><i /></div></div>}
+          </Card>
+          {visible.length ? <AlertTable alerts={visible} open={open} />
+            : <div className="card"><Empty title={events.length ? "No alerts at this severity" : "No alerts yet"}>
+              {events.length ? "Choose another severity to see the rest." : "Start a session from Overview. When a rule fires, the alert lands here."}
+            </Empty></div>}
+        </>}
+    </div>
   </div>;
 }
