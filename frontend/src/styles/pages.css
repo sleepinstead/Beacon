@@ -73,7 +73,10 @@
   margin: 0 auto;
   display: flex; flex-direction: column; min-height: 0;
   border-radius: 4px 4px 1px 1px; overflow: hidden;
-  transform-origin: bottom; animation: grow 700ms var(--ease) both;
+  transform-origin: bottom;
+}
+@media screen and (prefers-reduced-motion: no-preference) {
+  .abars-stack { animation: grow 460ms var(--ease) backwards; }
 }
 .abars-stack span { min-height: 2px; }
 .abars-stack [data-severity="high"] { background: var(--high); }

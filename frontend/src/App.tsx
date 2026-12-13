@@ -39,7 +39,9 @@ export function App() {
   const soundOverride = useRef<boolean | null>(null);
   const location = useLocation();
   const main = useRef<HTMLElement>(null);
-  const lastPath = useRef(location.pathname);
+  // A report replaces the History page while keeping its pathname.
+  const pagePath = location.pathname === "/history" ? location.pathname + location.search : location.pathname;
+  const lastPath = useRef(pagePath);
 
   function unlock() {
     try {
@@ -148,11 +150,11 @@ export function App() {
   useLayoutEffect(() => {
     const target = location.hash ? document.getElementById(location.hash.slice(1)) : null;
     if (target) { target.scrollIntoView(); target.focus({ preventScroll: true }); return; }
-    if (lastPath.current === location.pathname) return;
-    lastPath.current = location.pathname;
+    if (lastPath.current === pagePath) return;
+    lastPath.current = pagePath;
     main.current?.scrollTo(0, 0);
     main.current?.querySelector<HTMLElement>("h1")?.focus({ preventScroll: true });
-  }, [location]);
+  }, [location, pagePath]);
 
   function updatePreferences(changes: Partial<Preferences>) {
     const next = { ...prefsRef.current, ...changes };

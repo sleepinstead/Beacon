@@ -198,7 +198,7 @@ export function OverviewPage({ status, recording, act, busy, defaults, openAlert
 
   return <div key={inspecting ?? "overview"} className="bento">
     <h1 className="visually-hidden" tabIndex={-1}>Overview</h1>
-    <Card className="b-chart" data-enter labelledBy="traffic-title" title="Traffic"
+    <Card className="b-chart" labelledBy="traffic-title" title="Traffic"
       meta={sessionId !== null ? `${metric === "packets" ? "Packets" : "Data"} ${perBucket}` : "No session"}
       actions={<>
         <Segmented size="sm" label="Chart metric" value={metric} onChange={setMetric} disabled={!summary}

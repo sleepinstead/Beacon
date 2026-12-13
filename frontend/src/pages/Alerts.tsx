@@ -110,7 +110,7 @@ export function AlertsPage({ alerts, config, activeId, open }: {
           items={[["all", "All"], ["high", "High"], ["medium", "Medium"], ["low", "Low"]]} />
       </div> : <Link className="btn btn-outline btn-sm" to="/settings?tab=detection">Edit thresholds<ArrowUpRight size={14} aria-hidden="true" /></Link>}
     </div>
-    <div key={`${session ?? "all"}-${view}`} className="alert-results view-panel">
+    <div key={`${session ?? "all"}-${view}`} className="alert-results">
       {view === "rules" ? <Rules config={config} /> : error ? <p className="inline-error" role="alert">{error}</p>
         : session && !summary ? <p className="muted" role="status">Loading session alerts…</p> : <>
           <Card className="chart-card" title="Detections" labelledBy="detections-title"

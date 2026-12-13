@@ -1,0 +1,74 @@
+/* Animate each surface once. Live readings and table rows update inside it. */
+@media screen and (prefers-reduced-motion: no-preference) {
+  .workspace {
+    --enter-step: 16ms;
+    --enter-lift: 12px;
+  }
+
+  .crumbs [aria-current="page"] {
+    animation: crumb-in 220ms var(--ease);
+  }
+
+  .bento > .card,
+  .b-stats > .stat,
+  .page > :is(.page-head, .back, .toolbar, .view-panel),
+  .alert-results > :is(.card, .table-card),
+  .rules > .rule,
+  .set-tabs > .tabs-list,
+  .set-panel:not([hidden]) > .set-group,
+  .page-doc > .card,
+  .report > :not(.report-split),
+  .report-split > .card,
+  .prose > section {
+    animation:
+      block-fade 210ms ease-out backwards,
+      block-rise 390ms var(--ease) backwards;
+    animation-delay: calc(var(--enter-order, 0) * var(--enter-step));
+  }
+
+  /* Let the title land first, then reveal controls and content. */
+  .page-head, .back { --enter-lift: 6px; }
+  .toolbar, .set-tabs > .tabs-list, .page-doc > .page-head { --enter-order: 2; }
+  .page-history > .view-panel, .alert-results > .chart-card, .page-doc > .card { --enter-order: 4; }
+  .alert-results > :nth-child(2) { --enter-order: 6; }
+
+  /* Keep each list's stagger short even as more sections are added. */
+  :is(.rules, .set-panel, .prose) > :first-child { --enter-order: 3; }
+  :is(.rules, .set-panel, .prose) > :nth-child(2) { --enter-order: 5; }
+  :is(.rules, .set-panel, .prose) > :nth-child(3) { --enter-order: 7; }
+  :is(.rules, .set-panel, .prose) > :nth-child(n + 4) { --enter-order: 9; }
+  .rules > .rule:nth-child(5) { --enter-order: 10; }
+
+  /* Follow the dashboard's visual order, including the individual totals. */
+  .b-session { --enter-order: 2; }
+  .b-packets { --enter-order: 4; }
+  .b-stats > .stat:first-child { --enter-order: 4; }
+  .b-stats > .stat:nth-child(2) { --enter-order: 5; }
+  .b-stats > .stat:nth-child(3) { --enter-order: 7; }
+  .b-stats > .stat:nth-child(4) { --enter-order: 8; }
+  .b-alerts { --enter-order: 7; }
+
+  .report > .props { --enter-order: 3; }
+  .report-actions { --enter-order: 4; }
+  .report-chart { --enter-order: 5; }
+  .report-split > .card:first-child { --enter-order: 6; }
+  .report-split > .card:last-child { --enter-order: 7; }
+  .report > .section-title { --enter-order: 8; }
+  .report > :last-child { --enter-order: 9; }
+
+  @media (max-width: 760px) {
+    .workspace { --enter-step: 12ms; --enter-lift: 8px; }
+    .b-alerts { --enter-order: 9; }
+    .b-packets { --enter-order: 10; }
+  }
+}
+
+@keyframes block-fade {
+  from { opacity: 0; }
+}
+@keyframes block-rise {
+  from { transform: translateY(var(--enter-lift)); }
+}
+@keyframes crumb-in {
+  from { opacity: 0; transform: translateX(-4px); }
+}
