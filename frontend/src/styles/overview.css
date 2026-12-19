@@ -130,7 +130,7 @@
 
 
 /* ---------- Alert feed ---------- */
-.feed { --overview-row-height: 56px; flex: 1; min-height: 0; padding-inline: 8px; overflow: clip; }
+.feed { --overview-row-height: 56px; flex: 1; min-height: 0; padding: 0 8px 8px; overflow-y: auto; overscroll-behavior: contain; border-radius: 0 0 calc(var(--r-lg) - 1px) calc(var(--r-lg) - 1px); }
 .feed-row {
   display: grid;
   grid-template-columns: 82px minmax(0, 1fr) auto;
@@ -152,7 +152,7 @@
 .feed-side b { color: var(--ink); font-size: 13px; font-weight: 650; }
 
 /* ---------- Packets ---------- */
-.packets { --overview-row-height: 48px; --overview-table-head: 38px; flex: 1; min-height: 0; overflow: clip; }
+.packets { --overview-row-height: 48px; --overview-table-head: 38px; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; border-radius: 0 0 calc(var(--r-lg) - 1px) calc(var(--r-lg) - 1px); }
 .packets table { font-size: 12.5px; }
 .packets th {
   position: sticky; top: 0; z-index: 1;
