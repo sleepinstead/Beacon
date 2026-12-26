@@ -32,7 +32,12 @@
 .brand strong { font-size: 15px; font-weight: 700; letter-spacing: -0.015em; }
 .brand span { color: var(--ink-3); font-size: 12px; }
 
-.side-nav { display: grid; gap: 2px; }
+.side-nav { position: relative; display: grid; gap: 2px; }
+.nav-thumb, .segment-thumb, .tabs-indicator { position: absolute; top: 0; left: 0; pointer-events: none; }
+.nav-thumb { border-radius: var(--r-sm); background: var(--surface); box-shadow: 0 0 0 1px var(--line), 0 1px 2px rgb(29 29 27 / 0.04); }
+.kick { display: inline-block; }
+.swap { display: inline-grid; place-items: center; flex: none; }
+.swap > * { grid-area: 1 / 1; }
 .side-nav a {
   position: relative;
   display: flex;
@@ -45,12 +50,8 @@
   font-weight: 500;
   transition: background-color 180ms var(--ease), color 140ms var(--ease), box-shadow 180ms var(--ease);
 }
-.side-nav a:hover { background: var(--wash); color: var(--ink); }
-.side-nav a[aria-current="page"] {
-  background: var(--surface);
-  color: var(--ink);
-  box-shadow: 0 0 0 1px var(--line), 0 1px 2px rgb(29 29 27 / 0.04);
-}
+.side-nav a:hover:not([aria-current="page"]) { background: var(--wash); color: var(--ink); }
+.side-nav a[aria-current="page"] { color: var(--ink); }
 .side-nav a svg { color: var(--ink-3); transition: color 140ms var(--ease); }
 .side-nav a[aria-current="page"] svg { color: var(--ink); }
 .side-count {
@@ -79,6 +80,7 @@
   height: 8px;
   border-radius: 50%;
   background: var(--ink-3);
+  transition: background-color 240ms ease, box-shadow 240ms ease;
 }
 .side-status[data-state="recording"] i { background: var(--ok); box-shadow: 0 0 0 3px var(--ok-soft); animation: breathe 2.4s ease-in-out infinite; }
 .side-status[data-state="waiting"] i { background: var(--medium); box-shadow: 0 0 0 3px var(--medium-soft); }
@@ -109,14 +111,14 @@
   border-bottom: 1px solid var(--line);
   background: var(--surface);
 }
-.crumbs { min-width: 0; color: var(--ink-2); font-size: 13px; }
+.crumbs { flex: 1; min-width: 0; color: var(--ink-2); font-size: 13px; }
 .crumbs ol, .crumbs li { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .crumbs li:first-child { flex: none; }
 .crumbs svg { color: var(--ink-3); opacity: 0.7; }
 .crumbs :is(a, [aria-current="page"]) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .crumbs a:is(:hover, :focus-visible) { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
 .crumbs [aria-current="page"] { color: var(--ink); font-weight: 600; }
-.topbar-tools { display: flex; align-items: center; gap: 8px; }
+.topbar-tools { flex: none; display: flex; align-items: center; gap: 8px; }
 .topbar-offline {
   display: inline-flex; align-items: center; gap: 6px;
   padding: 4px 10px; border-radius: var(--r-pill);
@@ -151,9 +153,11 @@
   .workspace { margin: 0; border-radius: 0; border-width: 1px 0 0; }
 }
 @media (max-width: 560px) {
-  .side-nav a span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .side-nav a > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .side-nav a { width: 44px; height: 44px; justify-content: center; padding: 0; }
-  .side-count { position: absolute; top: 2px; right: 0; min-width: 16px; padding: 0 4px; font-size: 10px; }
+  .side-count { position: absolute; top: 1px; left: 25px; min-width: 16px; padding: 0 4px; font-size: 10px; box-shadow: 0 0 0 2px var(--canvas); }
   .topbar { padding: 0 8px 0 14px; }
-  .rec-pill { display: none; }
+  /* Keep the page you are on readable when the trail is long. */
+  .crumbs li:first-child:nth-last-child(n + 3), .crumbs li:first-child:nth-last-child(n + 3) + li > svg { display: none; }
+  .topbar-offline { font-size: 0; gap: 0; padding: 6px; }
 }

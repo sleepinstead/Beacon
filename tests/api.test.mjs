@@ -86,6 +86,20 @@ test("a local demo can be recorded, reviewed, exported and cleared", async t => 
   assert.equal(report.headers.get("content-disposition"), `attachment; filename="beacon-session-${session.id}.csv"`);
   assert.match(report.headers.get("content-type"), /text\/csv/);
   assert.match(await report.text(), /Protocol,Source,Packets,Bytes/);
+  assert.equal((await request("/alerts/search?sort=unknown")).status, 422);
+  assert.equal((await request("/alerts/search?limit=0")).status, 422);
+  assert.equal((await request("/alerts/search?session=9999")).status, 404);
+  assert.equal((await (await request("/alerts/search?severity=high&sort=risk")).json()).alerts.length, 0);
+
+  assert.equal((await request("/trusted", "POST", { address: "not-an-ip" })).status, 422);
+  assert.equal((await (await request("/trusted", "POST", { address: "192.0.2.31" })).json())[0].address, "192.0.2.31");
+  assert.deepEqual(await (await request("/trusted", "DELETE", { address: "192.0.2.31" })).json(), []);
+
+  const second = await (await request("/start", "POST", { mode: "demo" })).json();
+  assert.equal((await request(`/sessions/${second.id}`, "DELETE")).status, 409);
+  await request("/stop", "POST");
+  assert.deepEqual(await (await request(`/sessions/${second.id}`, "DELETE")).json(), { deleted: second.id });
+  assert.equal((await request(`/sessions/${second.id}`, "DELETE")).status, 404);
   assert.deepEqual(await (await request("/sessions", "DELETE")).json(), { deletedSessions: 1 });
   assert.deepEqual(await (await request("/sessions")).json(), []);
   assert.deepEqual(await (await request("/alerts")).json(), []);

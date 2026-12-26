@@ -1,12 +1,23 @@
-/* Animate each surface once. Live readings and table rows update inside it. */
+/*
+  Entrances. Content arrives from where it lives: later sidebar sections rise, earlier ones drop,
+  a report or session slides in from the right and leaves the way it came. Each surface animates
+  once; live readings and table rows move inside it (see lib/motion.tsx).
+*/
 @media screen and (prefers-reduced-motion: no-preference) {
   .workspace {
-    --enter-step: 16ms;
-    --enter-lift: 12px;
+    --enter-step: 18ms;
+    --enter-x: 0px;
+    --enter-y: 18px;
   }
+  .workspace[data-enter="down"] { --enter-y: -18px; }
+  .workspace[data-enter="push"] { --enter-x: 36px; --enter-y: 0px; }
+  .workspace[data-enter="pop"] { --enter-x: -36px; --enter-y: 0px; }
+  /* Tabs inside a page run sideways, so their content does too. */
+  :is(.set-tabs, .alert-results, .view-panel)[data-direction="1"] { --enter-x: 28px; --enter-y: 0px; }
+  :is(.set-tabs, .alert-results, .view-panel)[data-direction="-1"] { --enter-x: -28px; --enter-y: 0px; }
 
   .crumbs [aria-current="page"] {
-    animation: crumb-in 220ms var(--ease);
+    animation: crumb-in var(--soft-time) var(--spring-soft);
   }
 
   .bento > .card,
@@ -22,12 +33,11 @@
   .prose > section {
     animation:
       block-fade 210ms ease-out backwards,
-      block-rise 390ms var(--ease) backwards;
+      block-rise var(--spring-time) var(--spring) backwards;
     animation-delay: calc(var(--enter-order, 0) * var(--enter-step));
   }
 
   /* Let the title land first, then reveal controls and content. */
-  .page-head, .back { --enter-lift: 6px; }
   .toolbar, .set-tabs > .tabs-list, .page-doc > .page-head { --enter-order: 2; }
   .page-history > .view-panel, .alert-results > .chart-card, .page-doc > .card { --enter-order: 4; }
   .alert-results > :nth-child(2) { --enter-order: 6; }
@@ -57,7 +67,7 @@
   .report > :last-child { --enter-order: 9; }
 
   @media (max-width: 760px) {
-    .workspace { --enter-step: 12ms; --enter-lift: 8px; }
+    .workspace { --enter-step: 12ms; }
     .b-alerts { --enter-order: 9; }
     .b-packets { --enter-order: 10; }
   }
@@ -67,8 +77,36 @@
   from { opacity: 0; }
 }
 @keyframes block-rise {
-  from { transform: translateY(var(--enter-lift)); }
+  from { transform: translate(var(--enter-x), var(--enter-y)); }
 }
 @keyframes crumb-in {
-  from { opacity: 0; transform: translateX(-4px); }
+  from { opacity: 0; transform: translateX(-8px); }
 }
+
+/* Press feedback lands on pointer-down, then springs back on release. */
+@media (prefers-reduced-motion: no-preference) {
+  .btn, .icon-btn, .filter-chip, .feed-row, .side-nav a > :is(svg, span), .segment, .tabs-tab, .numfield-step svg, .stat:has(.stat-link), .toast-next, .search-clear {
+    transition: transform var(--spring-time) var(--spring), background-color 140ms var(--ease), border-color 140ms var(--ease),
+      color 140ms var(--ease), box-shadow 140ms var(--ease), opacity 140ms var(--ease);
+  }
+  .btn:active:not(:disabled) { transform: scale(0.955); transition-duration: 70ms, 0ms, 0ms, 0ms, 0ms, 0ms; }
+  .icon-btn:active:not(:disabled), .search-clear:active { transform: scale(0.84); transition-duration: 70ms; }
+  .filter-chip:active, .toast-next:active { transform: scale(0.94); transition-duration: 70ms; }
+  :is(.segment, .tabs-tab):active:not([data-disabled]) { transform: scale(0.93); transition-duration: 70ms; }
+  .side-nav a:active > :is(svg, span) { transform: scale(0.94); transition-duration: 70ms; }
+  .feed-row:active { transform: scale(0.98); transition-duration: 70ms; }
+  .numfield-step:active:not(:disabled) svg { transform: scale(0.7); transition-duration: 70ms; }
+  .stat:has(.stat-link:active) { transform: scale(0.97); transition-duration: 70ms; }
+
+  .session-copy, .session-running, .session-running-details, .session-help { animation: block-fade 240ms ease-out, settle-in var(--soft-time) var(--spring-soft); }
+  .bars .bar { animation: bar-out 620ms var(--smooth) backwards; }
+  .bars li:nth-child(2) .bar { animation-delay: 40ms; }
+  .bars li:nth-child(n + 3) .bar { animation-delay: 80ms; }
+  .evidence-meter i { animation: bar-out 620ms var(--smooth) 120ms backwards; }
+  .evidence-meter b { animation: pin-drop var(--spring-time) var(--spring) 360ms backwards; }
+  .chart-pin i { animation: pin-pop var(--spring-time) var(--spring) backwards; }
+}
+@keyframes settle-in { from { transform: translateY(8px); } }
+@keyframes bar-out { from { transform: scaleX(0); } }
+@keyframes pin-drop { from { transform: scaleY(0); } }
+@keyframes pin-pop { from { transform: scale(0); } }

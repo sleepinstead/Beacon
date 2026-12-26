@@ -8,10 +8,12 @@ Everything stays local. Beacon logs basic details like IP addresses, protocols, 
 
 ## Main features
 
-- **Live overview:** Track traffic in real time, scroll through recent packets, and watch alerts appear as they happen.
+- **Live overview:** Track traffic in real time, scroll through recent packets, and watch alerts appear as they happen. Dots above the traffic chart mark alerts; click one to open it.
 - **Activity alerts:** Flags possible port scans, repeated SYN activity, traffic spikes, repeated ping requests, and SSH brute force attempts.
 - **Risk scores:** Gives every alert a severity and a 0–100 score based on the rule’s baseline, how far activity passed the threshold, and other rules triggered by the same IP within a minute.
-- **History and exports:** Saves finished sessions locally. Open any report in **History** to download a CSV or save a PDF.
+- **Alert search:** Search every stored alert by IP or detection, and sort by risk, severity, source, or time.
+- **Trusted addresses:** Stop known devices from raising alerts, from any alert or under **Settings → Detection**. Their traffic is still recorded.
+- **History and exports:** Saves finished sessions locally. Delete one session or clear them all. Open any report in **History** to download a CSV or save a PDF.
 - **Settings:** Adjust alert thresholds, demo pace, risk score baselines, and how long sessions are kept.
 
 ## Getting started

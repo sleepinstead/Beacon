@@ -1,33 +1,24 @@
-import { useEffect, useState } from "react";
+import { useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import NumberFlow, { type Format } from "@number-flow/react";
-import { ArrowLeft, ArrowRight, ArrowUpRight, Check, Copy, FileText, Play, Square, TriangleAlert } from "lucide-react";
+import { ArrowLeft, ArrowRight, ArrowUpRight, FileText, Play, Square, TriangleAlert } from "lucide-react";
 import type { Mode, Preferences, Span } from "../preferences";
-import { ago, duration, modeLabel, num, sessionNumber, size, useSummary, when, type Alert, type Status, type Summary } from "../lib/api";
-import { Card, Empty, ModeChip, Segmented, SeverityBadge } from "../components/ui";
+import { ago, duration, modeLabel, num, sessionLength, sessionNumber, size, useSummary, when, type Alert, type Status, type Summary } from "../lib/api";
+import { Kick, SwapIcon, useListMotion } from "../lib/motion";
+import { Card, CopyButton, Empty, ModeChip, Segmented, SeverityBadge } from "../components/ui";
 import { TrafficChart, type Metric } from "../components/TrafficChart";
 
+// The --smooth spring from tokens.css. Readings settle without overshooting their true value.
+const settle = "linear(0, 0.068, 0.21, 0.365, 0.507, 0.627, 0.723, 0.798, 0.854, 0.895, 0.925, 0.947, 0.963, 0.974, 0.982, 0.988, 0.991, 0.994, 0.996, 0.997, 1)";
 const flowTiming = {
-  spinTiming: { duration: 420, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
-  transformTiming: { duration: 420, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
-  opacityTiming: { duration: 240, easing: "ease-out" },
+  spinTiming: { duration: 620, easing: settle },
+  transformTiming: { duration: 520, easing: settle },
+  opacityTiming: { duration: 220, easing: "ease-out" },
 };
 
 function CaptureCommand() {
   const command = "bash scripts/capture.sh";
-  const [feedback, setFeedback] = useState<"copied" | "failed" | null>(null);
-  useEffect(() => {
-    if (feedback !== "copied") return;
-    const timer = window.setTimeout(() => setFeedback(null), 2000);
-    return () => window.clearTimeout(timer);
-  }, [feedback]);
-  return <div className="command">
-    <code>{command}</code>
-    <button type="button" className="icon-btn icon-btn-sm" aria-label="Copy capture command" onClick={async () => {
-      try { await navigator.clipboard.writeText(command); setFeedback("copied"); } catch { setFeedback("failed"); }
-    }}>{feedback === "copied" ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}</button>
-    <span role="status" className="visually-hidden">{feedback === "copied" ? "Command copied." : feedback === "failed" ? "Couldn’t copy. Select the command to copy it." : ""}</span>
-  </div>;
+  return <div className="command"><code>{command}</code><CopyButton text={command} label="capture command" className="icon-btn icon-btn-sm" /></div>;
 }
 
 function SessionCard({ status, recording, busy, mode, setMode, act, summary, inspecting }: {
@@ -40,7 +31,7 @@ function SessionCard({ status, recording, busy, mode, setMode, act, summary, ins
       meta={session ? <ModeChip mode={session.mode} /> : null}>
       <dl className="mini-props">
         <div><dt>Started</dt><dd>{session ? when(session.started) : "—"}</dd></div>
-        <div><dt>Duration</dt><dd className="num">{summary ? (session?.ended === null ? "In progress" : duration(summary.elapsed)) : "—"}</dd></div>
+        <div><dt>Duration</dt><dd className="num">{summary ? (session?.ended === null ? "In progress" : duration(sessionLength(summary))) : "—"}</dd></div>
       </dl>
       <div className="session-actions">
         <Link className="btn btn-outline" to="/monitor"><ArrowLeft size={15} aria-hidden="true" />Back to live</Link>
@@ -55,7 +46,7 @@ function SessionCard({ status, recording, busy, mode, setMode, act, summary, ins
     {!active ? <>
       <Segmented label="Capture source" value={mode} onChange={setMode} disabled={busy}
         items={[["demo", "Demo"], ["live", "Live capture"]]} />
-      <p className="session-copy">{mode === "demo"
+      <p className="session-copy" key={mode}>{mode === "demo"
         ? "Simulated traffic with scans, SYN bursts and failed SSH logins. Works offline."
         : "Real IP packets from this computer’s network interface. Needs the capture script."}</p>
     </> : <>
@@ -66,7 +57,7 @@ function SessionCard({ status, recording, busy, mode, setMode, act, summary, ins
           </div>
           <dl className="session-elapsed">
             <dt>Elapsed</dt>
-            <dd className="num">{summary ? duration(summary.elapsed) : "—"}</dd>
+            <dd className="num">{summary ? duration(sessionLength(summary)) : "—"}</dd>
           </dl>
         </div>
       </div>
@@ -86,19 +77,20 @@ function SessionCard({ status, recording, busy, mode, setMode, act, summary, ins
     <div className="session-actions">
       <button type="button" className={active ? "btn btn-stop" : "btn btn-primary btn-wide"} disabled={busy}
         onClick={() => active ? act("/stop") : act("/start", { mode })}>
-        {active ? <Square size={13} fill="currentColor" aria-hidden="true" /> : <Play size={14} fill="currentColor" aria-hidden="true" />}
+        <SwapIcon id={active ? "stop" : "start"}>{active ? <Square size={13} fill="currentColor" /> : <Play size={14} fill="currentColor" />}</SwapIcon>
         {active ? "Stop monitoring" : "Start monitoring"}
       </button>
     </div>
   </Card>;
 }
 
-function Stat({ label, value, format, suffix, to, className }: {
-  label: string; value: number | null; format?: Format; suffix?: string; to?: string; className?: string;
+function Stat({ label, range, value, format, suffix, to, className, kick }: {
+  label: string; range: string; kick?: boolean; value: number | null; format?: Format; suffix?: string; to?: string; className?: string;
 }) {
   const body = <>
-    <span className="stat-label">{label}{to && <ArrowUpRight size={13} aria-hidden="true" />}</span>
-    <span className="stat-value num">{value === null ? "—" : <NumberFlow value={value} format={format} suffix={suffix} {...flowTiming} />}</span>
+    <span className="stat-label"><span>{label}{range && <em>{range}</em>}</span>{to && <ArrowUpRight size={13} aria-hidden="true" />}</span>
+    <span className="stat-value num">{value === null ? "—"
+      : <Kick value={kick ? value : null}><NumberFlow value={value} format={format} suffix={suffix} {...flowTiming} /></Kick>}</span>
   </>;
   return <div className={`card stat ${className ?? ""}`}>{to ? <Link to={to} className="stat-link">{body}</Link> : body}</div>;
 }
@@ -110,30 +102,36 @@ function bytesParts(n: number): [number, string] {
   return [n, " B"];
 }
 
-function AlertFeed({ summary, open, sessionId }: { summary: Summary | null; open: (a: Alert) => void; sessionId: number | null }) {
+function AlertFeed({ summary, open, sessionId, span }: { span: Span; summary: Summary | null; open: (a: Alert) => void; sessionId: number | null }) {
   const alerts = summary?.alerts ?? [];
-  return <Card className="b-alerts" title="Alerts" labelledBy="feed-title" meta={summary ? <span className="num">{num(summary.alert_count)}</span> : null}
+  const list = useRef<HTMLUListElement>(null);
+  useListMotion(list, { onlyAtTop: list });
+  return <Card className="b-alerts" title="Alerts" labelledBy="feed-title" meta={summary ? <span className="num"><Kick value={summary.alert_count}>{num(summary.alert_count)}</Kick></span> : null}
     actions={sessionId !== null && alerts.length > 0 ? <Link className="text-link" to={`/alerts?session=${sessionId}`}>View all<ArrowRight size={13} aria-hidden="true" /></Link> : null}>
-    {alerts.length ? <ul className="feed">
-      {alerts.slice(0, 12).map(alert => <li key={alert.id}>
+    {alerts.length ? <ul className="feed" ref={list} key={span}>
+      {alerts.slice(0, 12).map(alert => <li key={alert.id} data-key={alert.id}>
         <button type="button" className="feed-row" onClick={() => open(alert)}>
           <SeverityBadge severity={alert.severity} />
           <span className="feed-main"><strong>{alert.title}</strong><span className="mono">{alert.source}</span></span>
           <span className="feed-side num">{alert.score != null && <b>{alert.score}</b>}<time dateTime={new Date(alert.ts * 1000).toISOString()}>{ago(alert.ts)}</time></span>
         </button>
       </li>)}
-    </ul> : <Empty title="No alerts in this session">Detections land here the moment a rule fires.</Empty>}
+    </ul> : <Empty title={span === "minute" ? "No alerts in the last minute" : "No alerts in this session"}>
+      {span === "minute" ? "Switch the chart to Session to see earlier detections." : "Detections land here the moment a rule fires."}</Empty>}
   </Card>;
 }
 
 function Packets({ summary, capturing }: { summary: Summary | null; capturing: boolean }) {
   const packets = summary?.recent ?? [];
+  const scroller = useRef<HTMLDivElement>(null);
+  const rows = useRef<HTMLTableSectionElement>(null);
+  useListMotion(rows, { onlyAtTop: scroller });
   return <Card className="b-packets" title="Recent packets" labelledBy="packets-title"
     meta={capturing ? <span className="live-tag"><i aria-hidden="true" />Live</span> : null}>
-    {packets.length ? <div className="packets">
+    {packets.length ? <div className="packets" ref={scroller}>
       <table>
         <thead><tr><th scope="col">Time</th><th scope="col">Route</th><th scope="col">Proto</th><th scope="col" className="r">Size</th></tr></thead>
-        <tbody>{packets.map((p, i) => <tr key={p.ts + ":" + i}>
+        <tbody ref={rows}>{packets.map(p => <tr key={p.id} data-key={p.id}>
           <td className="num muted">{new Date(p.ts * 1000).toLocaleTimeString([], { hour12: false })}</td>
           <td className="mono route"><span>{p.source}</span><span className="route-to"><ArrowRight size={11} aria-label="to" />{p.destination}{p.port != null && <em>:{p.port}</em>}</span></td>
           <td><span className="proto">{p.protocol}</span></td>
@@ -157,7 +155,8 @@ export function OverviewPage({ status, recording, act, busy, defaults, openAlert
   const inspecting = sessionNumber(query.get("session"));
   const sessionId = inspecting ?? status.id;
   const live = sessionId !== null && sessionId === status.id;
-  const { summary, error } = useSummary(sessionId, span, live);
+  const { summary, error, span: shownSpan } = useSummary(sessionId, span, live);
+  const range = summary && shownSpan === "minute" ? "last min" : "";
   const total = summary ? (metric === "packets" ? summary.packets : summary.bytes) : null;
   const [totalValue, totalUnit] = metric === "bytes" && total !== null ? bytesParts(total) : [total, total === 1 ? " packet" : " packets"];
   const peak = summary?.timeline.reduce((best, row) => row[metric] > best ? row[metric] : best, 0) ?? 0;
@@ -178,7 +177,7 @@ export function OverviewPage({ status, recording, act, busy, defaults, openAlert
       <div className="readout">
         <span className="readout-value num">{totalValue === null ? "—"
           : <NumberFlow value={totalValue} format={{ maximumFractionDigits: metric === "bytes" ? 1 : 0 }} {...flowTiming} />}</span>
-        <span className="readout-unit">{totalValue === null ? "" : totalUnit.trim()}{span === "minute" && total !== null ? " in the last minute" : ""}</span>
+        <span className="readout-unit">{totalValue === null ? "" : totalUnit.trim()}{shownSpan === "minute" && total !== null ? " in the last minute" : ""}</span>
         {summary && peak > 0 && <span className="readout-peak">Peak <strong className="num">{metric === "packets" ? num(peak) : size(peak)}</strong> {perBucket}</span>}
       </div>
       {error && <p className="inline-error" role="alert"><TriangleAlert size={14} aria-hidden="true" />{error}</p>}
@@ -186,21 +185,22 @@ export function OverviewPage({ status, recording, act, busy, defaults, openAlert
         empty={sessionId === null ? <><strong>Your traffic will draw here</strong><span>Start a demo or live session to watch packets arrive second by second.</span></>
           : summary ? <><strong>{status.mode === "live" && live ? "Waiting for packets" : "No traffic in this range"}</strong>
             <span>{status.mode === "live" && live ? "Start the capture script to stream this interface." : "Switch to the whole session to see earlier traffic."}</span></>
+          : error ? <><strong>This session isn’t available</strong><span>It may have been deleted, or the local server may be offline.</span></>
           : <span role="status">Loading session traffic…</span>} />
     </Card>
 
     <SessionCard status={status} recording={recording} busy={busy} mode={mode} setMode={setMode} act={act} summary={summary} inspecting={inspecting} />
 
     <div className="b-stats">
-      <Stat label="Packets" value={summary?.packets ?? null} />
-      <Stat label="Data" value={summary ? Number(dataValue.toFixed(1)) : null} suffix={summary ? dataUnit : undefined} />
-      <Stat label="Avg. packets / s" value={rate === null ? null : Number(rate.toFixed(1))} format={{ maximumFractionDigits: 1 }} />
-      <Stat label="Alerts" value={summary?.alert_count ?? null} to={sessionId !== null ? `/alerts?session=${sessionId}` : undefined}
+      <Stat label="Packets" range={range} value={summary?.packets ?? null} />
+      <Stat label="Data" range={range} value={summary ? Number(dataValue.toFixed(1)) : null} suffix={summary ? dataUnit : undefined} />
+      <Stat label="Packets / s" range={range} value={rate === null ? null : Number(rate.toFixed(1))} format={{ maximumFractionDigits: 1 }} />
+      <Stat label="Alerts" range={range} kick value={summary?.alert_count ?? null} to={sessionId !== null ? `/alerts?session=${sessionId}` : undefined}
         className={summary?.alert_count ? "stat-alert" : undefined} />
     </div>
 
-    <AlertFeed summary={summary} open={openAlert} sessionId={sessionId} />
-    <Packets key={sessionId} summary={summary} capturing={live} />
+    <AlertFeed key={`feed-${sessionId}`} span={sessionId === null ? "all" : shownSpan} summary={summary} open={openAlert} sessionId={sessionId} />
+    <Packets key={`packets-${sessionId}`} summary={summary} capturing={live} />
     <p className="visually-hidden" role="status">{summary ? `${modeLabel(summary.session.mode)} session ${summary.session.id}` : ""}</p>
   </div>;
 }

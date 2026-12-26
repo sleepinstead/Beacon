@@ -20,6 +20,7 @@
   transform-origin: center bottom;
 }
 .toast-item[data-visible="true"] { pointer-events: auto; }
+.toast-item { touch-action: pan-y; }
 .toast-item[data-visible="false"] { pointer-events: none; }
 .toast-item .toast-card > :not(.toast-progress) { transition: opacity 150ms var(--ease); }
 .toast-item[data-interactive="false"] .toast-card > * { opacity: 0; }
@@ -123,7 +124,7 @@
 .toast-next { cursor: pointer; }
 .toast-score { padding-inline: 6px; }
 .toast-next:hover { background: var(--wash-strong); color: var(--ink); }
-.toast-next svg { rotate: -90deg; transition: rotate 220ms var(--ease); }
+.toast-next svg { rotate: -90deg; transition: rotate var(--spring-time) var(--spring); }
 .toast-next[aria-expanded="true"] svg { rotate: 90deg; }
 .toast-close.icon-btn { inline-size: 27px; block-size: 27px; color: var(--ink-2); }
 .toast-close.icon-btn:hover { color: var(--ink); }

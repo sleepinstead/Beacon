@@ -122,7 +122,7 @@ export class Monitor {
     if (this.current) throw new ApiError(409, "Stop the current session first.");
     const config = this.storage.settings();
     const session = {
-      id: null, mode, connected: false, error: null, failed: false,
+      id: null, mode, connected: false, error: null, failed: false, packetId: 0,
       recent: [], fd: null, leftover: "", discardingLine: false, buffer: Buffer.alloc(65536),
       demo: mode === "demo" ? { nextAt: performance.now() + demoGap(config.demoPace), pace: config.demoPace, remaining: [], last: null } : null,
     };
@@ -244,11 +244,11 @@ export class Monitor {
       if (kind === "traffic") traffic.push([Number(ts), a, b, Number(c), Number(d)]);
       if (kind === "alert") alerts.push([Number(ts), a, b, Number(c), Number(d)]);
       if (kind === "packet") recent.push({
-        ts: Number(ts), source: a, destination: b, protocol: c, port: d === "-" ? null : Number(d), bytes: Number(e),
+        id: ++session.packetId, ts: Number(ts), source: a, destination: b, protocol: c, port: d === "-" ? null : Number(d), bytes: Number(e),
       });
     }
     alerts.push(...session.sshAlerts.splice(0));
-    this.storage.writeBatch(session.id, traffic, alerts);
+    this.storage.writeBatch(session.id, traffic, alerts.filter(([, , source]) => !this.storage.isTrusted(source)));
     if (recent.length) session.recent = [...recent.reverse(), ...session.recent].slice(0, 40);
   }
 

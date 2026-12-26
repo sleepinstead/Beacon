@@ -6,7 +6,7 @@ import { pipeline } from "node:stream/promises";
 import { fileURLToPath } from "node:url";
 import { Monitor } from "./monitor.mjs";
 import { prepareFrontend, serveFrontend } from "./frontend.mjs";
-import { ApiError, demoPaceIntervals, limits, migrateLegacyDatabase, settingMinimum, Storage } from "./storage.mjs";
+import { alertSorts, ApiError, demoPaceIntervals, limits, maxAlertPage, migrateLegacyDatabase, settingMinimum, Storage } from "./storage.mjs";
 
 // Accept the old variable names so existing installations keep their port and database.
 const configuredDataDir = process.env.BEACON_DATA_DIR || process.env.WIRE_DATA_DIR || process.env.ITDS_DATA_DIR;
@@ -96,6 +96,20 @@ function integer(value, name) {
   return number;
 }
 
+function alertSearch(params) {
+  const session = params.get("session");
+  const severity = params.get("severity");
+  const query = (params.get("q") ?? "").trim();
+  const sort = params.get("sort") ?? "time";
+  const order = params.get("order") ?? "desc";
+  const limit = integer(params.get("limit") ?? "100", "Limit");
+  if (severity !== null && !["high", "medium", "low"].includes(severity)) throw new ApiError(422, "Choose a supported severity.");
+  if (query.length > 100) throw new ApiError(422, "Search for 100 characters or fewer.");
+  if (!Object.hasOwn(alertSorts, sort) || (order !== "asc" && order !== "desc")) throw new ApiError(422, "Choose a supported sort order.");
+  if (limit < 1 || limit > maxAlertPage) throw new ApiError(422, `Limit must be from 1 to ${maxAlertPage}.`);
+  return { session: session === null ? null : integer(session, "Session ID"), severity, query, sort, ascending: order === "asc", limit };
+}
+
 async function route(request, response) {
   if (!localAuthorities.has(request.headers.host?.toLowerCase()) ||
       (request.headers.origin !== undefined && !allowedOrigins.has(request.headers.origin))) {
@@ -154,6 +168,16 @@ async function route(request, response) {
       const after = url.searchParams.get("after");
       return storage.alerts(after === null ? null : integer(after, "Alert cursor"));
     }
+    case "GET /api/alerts/search":
+      return storage.searchAlerts(alertSearch(url.searchParams));
+    case "GET /api/trusted":
+      return storage.trusted();
+    case "POST /api/trusted":
+    case "DELETE /api/trusted": {
+      const data = await body(request);
+      if (Object.keys(data).some(key => key !== "address")) throw new ApiError(422, "Send one address.");
+      return monitor.serial(() => request.method === "POST" ? storage.trust(data.address) : storage.untrust(data.address));
+    }
   }
 
   const session = /^\/api\/sessions\/(\d+)(\/export)?$/.exec(url.pathname);
@@ -180,6 +204,14 @@ async function route(request, response) {
     const span = url.searchParams.get("span") ?? "all";
     if (span !== "all" && span !== "minute") throw new ApiError(422, "Choose a supported time range.");
     return storage.summary(id, span, monitor.recent(id));
+  }
+  if (request.method === "DELETE" && session && !session[2]) {
+    const id = integer(session[1], "Session ID");
+    return monitor.serial(() => {
+      if (monitor.status().id === id) throw new ApiError(409, "Stop monitoring before deleting this session.");
+      storage.deleteSession(id);
+      return { deleted: id };
+    });
   }
   throw new ApiError(404, "Endpoint not found.");
 }

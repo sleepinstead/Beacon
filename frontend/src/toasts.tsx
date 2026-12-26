@@ -1,22 +1,23 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent } from "react";
 import { Activity, ArrowUpRight, Check, ChevronRight, Info, TriangleAlert, X, type LucideIcon } from "lucide-react";
-import { AnimatePresence, LazyMotion, domAnimation, m, useIsPresent } from "motion/react";
+import { AnimatePresence, m, useIsPresent } from "motion/react";
 import "./styles/toasts.css";
 import { showAlertPopup, type Preferences } from "./preferences";
+import { project, springs } from "./lib/motion";
 
 const toastTypes = {
   error: { icon: X, label: "Error", timeout: 8000 },
   high: { icon: TriangleAlert, label: "High severity", timeout: 12000 },
   medium: { icon: Activity, label: "Medium severity", timeout: 10000 },
   low: { icon: Info, label: "Low severity", timeout: 8000 },
-  success: { icon: Check, label: "", timeout: 4000 },
+  success: { icon: Check, label: "", timeout: 7000 },
 };
 const queueSize = 5;
 const visibleCount = 3;
 const peek = 18;
 const expandedGap = 10;
 const minimumHeight = 49;
-const easing: [number, number, number, number] = [0.25, 0.75, 0.6, 0.98];
+const flickDistance = 380;
 
 type NoticeDraft = {
   type: keyof typeof toastTypes;
@@ -24,6 +25,7 @@ type NoticeDraft = {
   icon?: LucideIcon;
   description?: string;
   score?: number;
+  session?: number;
   action?: { label: string; run: () => void };
 };
 type Notice = NoticeDraft & { id: number };
@@ -45,7 +47,11 @@ export function useToasts() {
       type === "success" || type === "error" || showAlertPopup(filter, type)));
   }, []);
 
-  return { notices, notify, dismiss, filterAlertNotices };
+  /* Drops notices about a deleted session, or about every session when given null. */
+  const dismissSession = useCallback((session: number | null) => setNotices(current => current.filter(notice =>
+    session === null ? notice.session === undefined : notice.session !== session)), []);
+
+  return { notices, notify, dismiss, filterAlertNotices, dismissSession };
 }
 
 function ToastCard({ notice, expanded, interactive, pending, stackPaused, dismiss, measure, toggle }: {
@@ -125,12 +131,15 @@ export function ToastViewport({ notices, dismiss }: { notices: Notice[]; dismiss
   const [announcement, setAnnouncement] = useState<{ id: number; text: string } | null>(null);
   const [heights, setHeights] = useState<Record<number, number>>({});
   const [hovered, setHovered] = useState(false);
+  const [dragging, setDragging] = useState(false);
+  const flicked = useRef(new Set<number>());
+  const dragged = useRef(false);
   const [focused, setFocused] = useState(false);
   const [manualExpansion, setManualExpansion] = useState<boolean | null>(null);
   const [reducedMotion, setReducedMotion] = useState(() => matchMedia("(prefers-reduced-motion: reduce)").matches);
   const [hidden, setHidden] = useState(() => document.hidden);
   const expanded = notices.length > 1 && (manualExpansion ?? (hovered || focused));
-  const stackPaused = hidden || hovered || focused || expanded;
+  const stackPaused = hidden || hovered || focused || expanded || dragging;
 
   const measure = useCallback((id: number, height: number | null) => setHeights(current => {
     if (height === null) {
@@ -174,6 +183,8 @@ export function ToastViewport({ notices, dismiss }: { notices: Notice[]; dismiss
     if (!notices.length) {
       setHovered(false);
       setFocused(false);
+      setDragging(false);
+      flicked.current.clear();
     }
   }, [notices.length]);
   useEffect(() => {
@@ -224,7 +235,6 @@ export function ToastViewport({ notices, dismiss }: { notices: Notice[]; dismiss
         frontControl?.focus({ preventScroll: true });
         setManualExpansion(false);
       }}>
-      <LazyMotion features={domAnimation} strict>
         <AnimatePresence initial={false}>
           {layers.map(({ item, depth, bottom, scale, visible }) => {
             const front = depth === 0;
@@ -232,17 +242,30 @@ export function ToastViewport({ notices, dismiss }: { notices: Notice[]; dismiss
             return <m.div key={item.id} className="toast-item" data-front={front}
               data-visible={visible} data-interactive={interactive}
               style={{ zIndex: queueSize - depth, "--toast-offset": `${-bottom}px`, "--toast-scale": scale } as CSSProperties}
-              initial={reducedMotion ? false : { opacity: 0, y: front ? 26 : -bottom + 16, scale: front ? 0.98 : scale }}
+              initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: front ? 40 : -bottom + 16, scale: front ? 0.92 : scale }}
               animate={{ opacity: visible ? 1 : 0, y: -bottom, scale }}
-              exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: -bottom + (front ? 22 : 8), scale: scale * 0.98,
-                transition: { duration: 0.19, ease: "easeIn" } }}
-              transition={reducedMotion ? { duration: 0 } : { duration: 0.33, ease: easing }}>
+              exit="gone"
+              // Resolved as the toast leaves, so a flicked one keeps going the way it was thrown.
+              variants={{ gone: () => reducedMotion ? { opacity: 0 } : flicked.current.has(item.id)
+                ? { opacity: 0, x: flickDistance, transition: springs.leave }
+                : { opacity: 0, y: -bottom + (front ? 28 : 8), scale: scale * 0.95, transition: springs.leave } }}
+              transition={reducedMotion ? { duration: 0.16, y: { duration: 0 }, scale: { duration: 0 } } : { ...springs.move, opacity: { duration: 0.18 } }}
+              drag={interactive && !reducedMotion ? "x" : false} dragDirectionLock
+              dragConstraints={{ left: 0, right: 0 }} dragElastic={{ left: 0.08, right: 1 }}
+              onPointerDownCapture={() => { dragged.current = false; }}
+              onDragStart={() => { dragged.current = true; setDragging(true); }}
+              onDragEnd={(_, info) => {
+                setDragging(false);
+                // Swallow only the click that ends this drag, not a later key press.
+                window.setTimeout(() => { dragged.current = false; }, 60);
+                if (info.offset.x + project(info.velocity.x) > 150) { flicked.current.add(item.id); dismiss(item.id); }
+              }}
+              onClickCapture={event => { if (dragged.current) { event.preventDefault(); event.stopPropagation(); } }}>
               <ToastCard notice={item} expanded={expanded} interactive={interactive} pending={front ? notices.length - 1 : 0}
                 stackPaused={stackPaused} dismiss={dismiss} measure={measure} toggle={() => setManualExpansion(!expanded)} />
             </m.div>;
           })}
         </AnimatePresence>
-      </LazyMotion>
     </div>
   </div>;
 }

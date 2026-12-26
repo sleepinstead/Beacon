@@ -1,4 +1,5 @@
 import { closeSync, constants, existsSync, fchmodSync, fstatSync, openSync, renameSync } from "node:fs";
+import { isIP } from "node:net";
 import { DatabaseSync } from "node:sqlite";
 import { sshRule } from "./ssh-auth.mjs";
 
@@ -35,10 +36,28 @@ function scoreAlert(rule, observed, threshold, config = defaultSettings, related
   return Math.min(100, baseline + excess + 15 * Math.min(2, related));
 }
 
+const unknownRule = ["Unrecognized alert", "Observed activity", "medium"];
+const ruleInfo = rule => Object.hasOwn(rules, rule) ? rules[rule] : unknownRule;
+const severityRank = { low: 1, medium: 2, high: 3 };
+
+export const alertSorts = Object.freeze({
+  time: "a.ts", risk: "alert_risk(a.rule, a.observed, a.threshold, a.score)",
+  severity: "alert_rank(a.rule)", detection: "alert_title(a.rule)", source: "a.source",
+});
+export const maxAlertPage = 5000;
+export const maxTrusted = 256;
+
+// Packet and SSH logs can spell the same IPv6 address differently.
+export function canonicalAddress(value) {
+  const address = typeof value === "string" ? value.trim() : "";
+  const family = isIP(address);
+  if (family === 4) return address;
+  if (family !== 6 || address.includes("%")) return null;
+  return new URL(`http://[${address}]`).hostname.slice(1, -1);
+}
+
 function shapeAlert(row) {
-  const [title, metric, severity, window = 10] = Object.hasOwn(rules, row.rule)
-    ? rules[row.rule]
-    : ["Unrecognized alert", "Observed activity", "medium"];
+  const [title, metric, severity, window = 10] = ruleInfo(row.rule);
   return { ...row, title, metric, severity, window, score: row.score ?? scoreAlert(row.rule, row.observed, row.threshold) };
 }
 
@@ -142,7 +161,14 @@ export class Storage {
         packets INTEGER NOT NULL, bytes INTEGER NOT NULL, alerts INTEGER NOT NULL
       );
       CREATE INDEX IF NOT EXISTS sessions_ended ON sessions(ended);
+      CREATE TABLE IF NOT EXISTS trusted (address TEXT PRIMARY KEY, added REAL NOT NULL);
     `);
+    const deterministic = { deterministic: true };
+    this.db.function("alert_title", deterministic, rule => ruleInfo(rule)[0]);
+    this.db.function("alert_severity", deterministic, rule => ruleInfo(rule)[2]);
+    this.db.function("alert_rank", deterministic, rule => severityRank[ruleInfo(rule)[2]]);
+    this.db.function("alert_risk", deterministic, (rule, observed, threshold, score) => score ?? scoreAlert(rule, observed, threshold));
+    this.trustedAddresses = new Set(this.trusted().map(row => row.address));
     if (!this.db.prepare("PRAGMA table_info(alerts)").all().some(column => column.name === "score")) {
       this.db.exec("ALTER TABLE alerts ADD COLUMN score INTEGER");
     }
@@ -282,6 +308,39 @@ export class Storage {
     return Number(this.db.prepare("DELETE FROM sessions").run().changes);
   }
 
+  deleteSession(id) {
+    this.session(id);
+    if (this.#protectedSessions.has(id)) throw new ApiError(409, "Wait for the report export to finish before deleting this session.");
+    this.db.prepare("DELETE FROM sessions WHERE id=?").run(id);
+  }
+
+  trusted() {
+    return this.db.prepare("SELECT address, added FROM trusted ORDER BY added DESC, address").all();
+  }
+
+  trust(value) {
+    const address = canonicalAddress(value);
+    if (!address) throw new ApiError(422, "Enter a valid IPv4 or IPv6 address.");
+    if (!this.trustedAddresses.has(address) && this.trustedAddresses.size >= maxTrusted) {
+      throw new ApiError(409, `Beacon can trust up to ${maxTrusted} addresses. Remove one first.`);
+    }
+    this.db.prepare("INSERT OR IGNORE INTO trusted VALUES (?, ?)").run(address, now());
+    this.trustedAddresses.add(address);
+    return this.trusted();
+  }
+
+  untrust(value) {
+    const address = canonicalAddress(value);
+    if (!address) throw new ApiError(422, "Enter a valid IPv4 or IPv6 address.");
+    this.db.prepare("DELETE FROM trusted WHERE address=?").run(address);
+    this.trustedAddresses.delete(address);
+    return this.trusted();
+  }
+
+  isTrusted(source) {
+    return this.trustedAddresses.size > 0 && this.trustedAddresses.has(canonicalAddress(source));
+  }
+
   sessions() {
     return this.db.prepare(`
       SELECT s.*, COALESCE(t.packets, 0) AS packets, COALESCE(t.bytes, 0) AS bytes,
@@ -297,6 +356,26 @@ export class Storage {
       ? this.db.prepare(query + " ORDER BY a.id DESC LIMIT 200").all()
       : this.db.prepare(query + " WHERE a.id>? ORDER BY a.id ASC LIMIT 200").all(after);
     return rows.map(shapeAlert);
+  }
+
+  searchAlerts({ session = null, severity = null, query = "", sort = "time", ascending = false, limit = 100 }) {
+    if (session !== null) this.session(session);
+    const where = ["1"];
+    const args = [];
+    if (session !== null) { where.push("a.session_id=?"); args.push(session); }
+    if (severity !== null) { where.push("alert_severity(a.rule)=?"); args.push(severity); }
+    if (query) {
+      where.push("(instr(lower(a.source), ?) OR instr(lower(alert_title(a.rule)), ?))");
+      args.push(query.toLowerCase(), query.toLowerCase());
+    }
+    const filter = " WHERE " + where.join(" AND ");
+    const direction = ascending ? "ASC" : "DESC";
+    const rows = this.db.prepare(`SELECT a.*, s.mode FROM alerts a JOIN sessions s ON s.id=a.session_id${filter}
+      ORDER BY ${alertSorts[sort]} ${direction}, a.id ${sort === "time" ? direction : "DESC"} LIMIT ?`).all(...args, limit);
+    // Quarter-hour bins line up with every time zone, so the browser can group them by local day.
+    const timeline = this.db.prepare(`SELECT CAST(a.ts / 900 AS INTEGER) * 900 AS ts, alert_severity(a.rule) AS severity,
+      COUNT(*) AS count FROM alerts a${filter} GROUP BY 1, 2 ORDER BY 1`).all(...args);
+    return { total: timeline.reduce((sum, row) => sum + row.count, 0), alerts: rows.map(shapeAlert), timeline };
   }
 
   session(id) {

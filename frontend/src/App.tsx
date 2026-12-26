@@ -1,10 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
+import { domMax, LazyMotion, MotionConfig } from "motion/react";
 import { ToastViewport, useToasts } from "./toasts";
 import { legalPages } from "./legal";
 import { loadPreferences, showAlertPopup, writePreferences, type Config, type EngineSettings, type Preferences } from "./preferences";
 import { alertIcon } from "./lib/alertIcons";
-import { api, modeLabel, sessionNumber, type Alert, type Saved, type Status } from "./lib/api";
+import { api, modeLabel, sessionNumber, type Alert, type Saved, type Status, type Trusted } from "./lib/api";
 import { Shell } from "./components/Shell";
 import { AlertDrawer } from "./components/AlertDrawer";
 import { PageHead, TipProvider } from "./components/ui";
@@ -19,11 +20,14 @@ export function App() {
   const [status, setStatus] = useState(initial);
   const [sessions, setSessions] = useState<Saved[]>([]);
   const [alerts, setAlerts] = useState<Alert[]>([]);
+  const [trusted, setTrusted] = useState<Trusted[]>([]);
+  const [loaded, setLoaded] = useState(false);
+  const [historyChanges, setHistoryChanges] = useState(0);
   const [config, setConfig] = useState<Config | null>(null);
   const [online, setOnline] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
   const [soundBusy, setSoundBusy] = useState(false);
-  const { notices, notify, dismiss, filterAlertNotices } = useToasts();
+  const { notices, notify, dismiss, filterAlertNotices, dismissSession } = useToasts();
   const [detail, setDetail] = useState<Alert | null>(null);
   const [preferences, setPreferences] = useState(loadPreferences);
   const [systemDark, setSystemDark] = useState(() => matchMedia("(prefers-color-scheme: dark)").matches);
@@ -34,10 +38,12 @@ export function App() {
   const configRef = useRef<Config | null>(null);
   const settingsVersion = useRef(0);
   const historyVersion = useRef(0);
+  const trustVersion = useRef(0);
   const statusVersion = useRef(0);
   const nextCollectionsPoll = useRef(0);
   const soundOverride = useRef<boolean | null>(null);
   const location = useLocation();
+  const navigate = useNavigate();
   const main = useRef<HTMLElement>(null);
   // A report replaces the History page while keeping its pathname.
   const pagePath = location.pathname === "/history" ? location.pathname + location.search : location.pathname;
@@ -74,6 +80,14 @@ export function App() {
     playNote(880, 0.11);
   }
 
+  // Browsers only allow sound after a gesture. Without this, reloading during a session muted alerts.
+  useEffect(() => {
+    const events = ["pointerdown", "keydown"] as const;
+    const first = () => { unlock(); events.forEach(name => window.removeEventListener(name, first)); };
+    events.forEach(name => window.addEventListener(name, first));
+    return () => events.forEach(name => window.removeEventListener(name, first));
+  }, []);
+
   useEffect(() => {
     const controller = new AbortController();
     const get = <T,>(path: string) => api<T>(path, "GET", undefined, controller.signal);
@@ -82,13 +96,15 @@ export function App() {
       const versionAtStart = settingsVersion.current;
       const historyAtStart = historyVersion.current;
       const statusAtStart = statusVersion.current;
+      const trustAtStart = trustVersion.current;
       const refreshCollections = performance.now() >= nextCollectionsPoll.current;
       try {
-        const [s, latest, saved, options] = await Promise.all([
+        const [s, latest, saved, options, trust] = await Promise.all([
           get<Status>("/status"),
           get<Alert[]>(cursor.current === null ? "/alerts" : "/alerts?after=" + cursor.current),
           refreshCollections ? get<Saved[]>("/sessions") : null,
           refreshCollections ? get<Config>("/settings") : null,
+          refreshCollections ? get<Trusted[]>("/trusted") : null,
         ]);
         if (controller.signal.aborted || historyAtStart !== historyVersion.current) return;
         if (saved && statusAtStart === statusVersion.current && saved.length < 500) {
@@ -102,6 +118,7 @@ export function App() {
           const visible = latest.filter(alert => showAlertPopup(prefsRef.current.popups, alert.severity));
           notify(visible.map(alert => ({
             type: alert.severity,
+            session: alert.session_id,
             icon: alertIcon(alert.rule),
             score: alert.score,
             title: alert.title,
@@ -111,16 +128,19 @@ export function App() {
           const savedSound = options && versionAtStart === settingsVersion.current ? options.sound : configRef.current?.sound;
           if (soundOverride.current ?? savedSound) chime();
         }
+        if (!first && latest.length) nextCollectionsPoll.current = 0;
         if (first || latest.length) cursor.current = Math.max(cursor.current ?? 0, ...latest.map(a => a.id));
         if (statusAtStart === statusVersion.current) {
           setStatus(current => current.id === s.id && current.mode === s.mode && current.connected === s.connected &&
             current.error === s.error && current.sshLog === s.sshLog ? current : s);
           if (saved) {
             setSessions(saved);
-            nextCollectionsPoll.current = performance.now() + 5000;
+            setLoaded(true);
+            nextCollectionsPoll.current = performance.now() + (!first && latest.length ? 0 : 5000);
           }
         }
         setOnline(true);
+        if (trust && trustAtStart === trustVersion.current) setTrusted(trust);
         if (options && versionAtStart === settingsVersion.current && JSON.stringify(configRef.current) !== JSON.stringify(options)) {
           configRef.current = options; setConfig(options);
         }
@@ -143,7 +163,27 @@ export function App() {
     media.addEventListener("change", update);
     return () => media.removeEventListener("change", update);
   }, []);
-  useEffect(() => { document.documentElement.dataset.theme = dark ? "dark" : "light"; }, [dark]);
+  useEffect(() => {
+    const root = document.documentElement;
+    const theme = dark ? "dark" : "light";
+    // Reports print on white paper, so use the light colours whatever the screen shows.
+    const beforePrint = () => { root.dataset.theme = "light"; };
+    const afterPrint = () => { root.dataset.theme = theme; };
+    window.addEventListener("beforeprint", beforePrint);
+    window.addEventListener("afterprint", afterPrint);
+    let timer = 0;
+    if (root.dataset.theme !== theme) {
+      root.classList.add("theme-ease");
+      root.dataset.theme = theme;
+      timer = window.setTimeout(() => root.classList.remove("theme-ease"), 320);
+    }
+    return () => {
+      window.clearTimeout(timer);
+      root.classList.remove("theme-ease");
+      window.removeEventListener("beforeprint", beforePrint);
+      window.removeEventListener("afterprint", afterPrint);
+    };
+  }, [dark]);
   useEffect(() => {
     if (location.pathname === "/history" || location.pathname === "/settings") nextCollectionsPoll.current = 0;
   }, [location.pathname]);
@@ -167,11 +207,16 @@ export function App() {
 
   async function act(path: string, body?: object) {
     unlock(); setBusy(true);
+    const stopping = path === "/stop" ? status.id : null;
     try {
       const updated = await api<Status>(path, "POST", body);
       statusVersion.current++;
       nextCollectionsPoll.current = 0;
       setStatus(updated);
+      if (stopping !== null) notify([{
+        type: "success", title: `Session #${stopping} saved`,
+        session: stopping, action: { label: "Open report", run: () => navigate(`/history?report=${stopping}`) },
+      }]);
     } catch (error) {
       notify([{ type: "error", title: path === "/start" ? "Couldn’t start monitoring" : "Couldn’t stop monitoring", description: (error as Error).message }]);
     } finally { setBusy(false); }
@@ -193,9 +238,27 @@ export function App() {
     nextCollectionsPoll.current = 0;
     setSessions([]);
     setAlerts([]);
-    filterAlertNotices("off");
+    setHistoryChanges(count => count + 1);
+    dismissSession(null);
     setDetail(null);
     return deletedSessions;
+  }
+
+  async function deleteSession(id: number) {
+    await api(`/sessions/${id}`, "DELETE");
+    historyVersion.current++;
+    nextCollectionsPoll.current = 0;
+    setSessions(current => current.filter(session => session.id !== id));
+    setAlerts(current => current.filter(alert => alert.session_id !== id));
+    setHistoryChanges(count => count + 1);
+    dismissSession(id);
+    setDetail(current => current?.session_id === id ? null : current);
+  }
+
+  async function setTrust(address: string, trust: boolean) {
+    const updated = await api<Trusted[]>("/trusted", trust ? "POST" : "DELETE", { address });
+    trustVersion.current++;
+    setTrusted(updated);
   }
 
   async function toggleSound() {
@@ -220,17 +283,21 @@ export function App() {
   const muted = (soundOverride.current ?? config?.sound) === false;
   const recording = status.id !== null && status.connected && !status.error;
 
-  return <TipProvider delay={350}>
+  // Alert searches run again when this changes.
+  const alertsVersion = `${alerts[0]?.id ?? 0}.${historyChanges}.${online}`;
+
+  return <LazyMotion features={domMax} strict><MotionConfig reducedMotion="user"><TipProvider delay={350}>
     <a className="skip-link" href="#main">Skip to content</a>
-    <Shell main={main} status={status} recording={recording} online={online} alertCount={alerts.length}
+    <Shell main={main} status={status} recording={recording} online={online} alertCount={loaded ? sessions.reduce((sum, session) => sum + session.alerts, 0) : null}
       muted={muted} soundDisabled={soundBusy || !config || online !== true} toggleSound={() => void toggleSound()}>
       <Routes>
         <Route path="/monitor" element={<OverviewPage status={status} recording={recording} act={act} busy={busy || online !== true}
           defaults={preferences} openAlert={setDetail} />} />
-        <Route path="/alerts" element={<AlertsPage alerts={alerts} config={config} activeId={status.id} open={setDetail} />} />
-        <Route path="/history" element={<HistoryPage sessions={sessions} activeId={status.id} open={setDetail} />} />
+        <Route path="/alerts" element={<AlertsPage version={alertsVersion} config={config} open={setDetail} trusted={trusted} />} />
+        <Route path="/history" element={<HistoryPage sessions={sessions} loaded={loaded} online={online}
+          activeId={status.id} open={setDetail} deleteSession={deleteSession} />} />
         <Route path="/settings" element={<SettingsPage config={config} preferences={preferences} online={online}
-          monitoring={status.id !== null || busy} save={saveSettings} clearDatabase={clearDatabase} />} />
+          monitoring={status.id !== null || busy} trusted={trusted} setTrust={setTrust} save={saveSettings} clearDatabase={clearDatabase} />} />
         {legalPages.map(({ path, title, description, sections }) =>
           <Route path={path} key={path} element={<div key={path} className="page page-narrow">
             <PageHead title={title} description={description} />
@@ -245,6 +312,6 @@ export function App() {
       </Routes>
     </Shell>
     <ToastViewport notices={notices} dismiss={dismiss} />
-    <AlertDrawer alert={detail} close={() => setDetail(null)} />
-  </TipProvider>;
+    <AlertDrawer alert={detail} close={() => setDetail(null)} trusted={trusted} setTrust={setTrust} online={online === true} />
+  </TipProvider></MotionConfig></LazyMotion>;
 }

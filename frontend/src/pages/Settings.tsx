@@ -1,12 +1,13 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { NumberField } from "@base-ui/react/number-field";
-import { AlertDialog } from "@base-ui/react/alert-dialog";
-import { ArrowRight, Bell, Database, Gauge, Info, Minus, Monitor, Moon, Plus, Radar, SlidersHorizontal, Sun, Trash2, TriangleAlert } from "lucide-react";
+import { ArrowRight, Bell, Database, Gauge, Info, Minus, Monitor, Moon, Plus, Radar, SlidersHorizontal, Sun, ShieldCheck, Trash2, TriangleAlert, X } from "lucide-react";
 import { version } from "../../package.json";
 import { legalPages } from "../legal";
+import { when, type Trusted } from "../lib/api";
+import { useListMotion } from "../lib/motion";
 import { ruleUnits, rules, scoringRules, settingsTabs, type Config, type DemoPace, type EngineSettings, type Preferences, type Rule, type ScoreSetting } from "../preferences";
-import { PageHead, Segmented, TabPanel, Tabs } from "../components/ui";
+import { Confirm, PageHead, Segmented, TabPanel, Tabs } from "../components/ui";
 
 const tabIcons = { general: SlidersHorizontal, detection: Radar, scoring: Gauge, storage: Database, about: Info };
 const tabs = settingsTabs.map(([key, label]) => {
@@ -61,30 +62,46 @@ function AboutBeacon() {
   </Group>;
 }
 
-function Confirm({ open, onOpenChange, title, children, action, danger, onConfirm, busy }: {
-  open: boolean; onOpenChange: (open: boolean) => void; title: string; children: ReactNode; action: string;
-  danger?: boolean; onConfirm: () => void; busy?: boolean;
+function TrustedAddresses({ trusted, online, setTrust }: {
+  trusted: Trusted[]; online: boolean | null; setTrust: (address: string, trust: boolean) => Promise<void>;
 }) {
-  return <AlertDialog.Root open={open} onOpenChange={next => { if (!busy) onOpenChange(next); }}>
-    <AlertDialog.Portal>
-      <AlertDialog.Backdrop className="modal-backdrop" />
-      <AlertDialog.Popup className="modal">
-        <div className="modal-body">
-          <AlertDialog.Title className="modal-title">{title}</AlertDialog.Title>
-          <AlertDialog.Description render={<div />} className="modal-copy">{children}</AlertDialog.Description>
-        </div>
-        <footer className="modal-foot">
-          <AlertDialog.Close className="btn btn-outline" disabled={busy}>Cancel</AlertDialog.Close>
-          <button type="button" className={danger ? "btn btn-danger" : "btn btn-primary"} disabled={busy} onClick={onConfirm}>
-            {danger && <Trash2 size={15} aria-hidden="true" />}{action}
-          </button>
-        </footer>
-      </AlertDialog.Popup>
-    </AlertDialog.Portal>
-  </AlertDialog.Root>;
+  const [address, setAddress] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const list = useRef<HTMLUListElement>(null);
+  useListMotion(list);
+
+  async function change(value: string, trust: boolean) {
+    if (busy) return;
+    setBusy(true); setError("");
+    try {
+      await setTrust(value, trust);
+      if (trust) setAddress("");
+    } catch (failure) { setError((failure as Error).message); }
+    finally { setBusy(false); }
+  }
+  return <Group title="Trusted addresses" description="These sources never raise alerts. Their traffic is still recorded.">
+    <form className="set-row" onSubmit={(event: FormEvent) => { event.preventDefault(); if (address.trim()) void change(address.trim(), true); }}>
+      <div className="set-copy"><strong>Trust an address</strong><p>An IPv4 or IPv6 address you recognize, such as a backup server.</p></div>
+      <div className="set-control trust-form">
+        <input className="text-input mono" value={address} onChange={event => { setAddress(event.target.value); setError(""); }} disabled={online !== true}
+          aria-label="IP address to trust" aria-invalid={error !== ""} aria-describedby={error ? "trust-error" : undefined}
+          placeholder="192.168.1.20" autoComplete="off" autoCapitalize="none" spellCheck={false} maxLength={64} />
+        <button type="submit" className="btn btn-outline btn-sm" disabled={online !== true || busy || !address.trim()}>
+          <ShieldCheck size={14} aria-hidden="true" />Trust</button>
+      </div>
+    </form>
+    {error && <p id="trust-error" className="inline-error set-error" role="alert"><TriangleAlert size={14} aria-hidden="true" />{error}</p>}
+    {trusted.length ? <ul className="trust-list" ref={list}>{trusted.map(row => <li key={row.address} data-key={row.address}>
+      <code>{row.address}</code><span className="muted small">Added {when(row.added)}</span>
+      <button type="button" className="icon-btn icon-btn-sm" disabled={online !== true || busy} aria-label={`Stop trusting ${row.address}`}
+        title="Stop trusting" onClick={() => void change(row.address, false)}><X size={14} aria-hidden="true" /></button>
+    </li>)}</ul> : <p className="muted set-offline trust-empty">No trusted addresses. You can also add one from any alert.</p>}
+  </Group>;
 }
 
-export function SettingsPage({ config, preferences, online, monitoring, save, clearDatabase }: {
+export function SettingsPage({ config, preferences, online, monitoring, trusted, setTrust, save, clearDatabase }: {
+  trusted: Trusted[]; setTrust: (address: string, trust: boolean) => Promise<void>;
   config: Config | null; preferences: Preferences; online: boolean | null; monitoring: boolean;
   save: (engine: Partial<EngineSettings>, browser: Partial<Preferences>) => Promise<void>;
   clearDatabase: () => Promise<number>;
@@ -256,6 +273,7 @@ export function SettingsPage({ config, preferences, online, monitoring, save, cl
                 {rules.map(([key, name, description]) => <Row key={key} label={name} description={description}>{numeric(key, name, ruleUnits[key])}</Row>)}
               </> : offlineNote("detection rules")}
             </Group>
+            <TrustedAddresses trusted={trusted} online={online} setTrust={setTrust} />
           </TabPanel>
           <TabPanel value="scoring" className="set-panel">
             <Group title="Base risk scores" description="A starting score from 0 to 100 for each rule. Applies to new alerts.">

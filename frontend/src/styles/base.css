@@ -39,13 +39,26 @@ svg { display: block; flex: none; }
 }
 .skip-link:focus-visible { transform: none; }
 
+/* Reduced motion keeps fades and colour changes, and drops movement. */
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; }
+  *, *::before, *::after {
+    animation-iteration-count: 1 !important;
+    transition-property: opacity, color, background-color, border-color !important;
+    transition-duration: 160ms !important;
+    transition-timing-function: ease !important;
+  }
+}
+
+/* Eases every surface through a theme change. App.tsx adds the class for that moment only. */
+@media (prefers-reduced-motion: no-preference) {
+  .theme-ease *, .theme-ease *::before, .theme-ease *::after {
+    transition: background-color 280ms ease, border-color 280ms ease, color 280ms ease, fill 280ms ease, stroke 280ms ease, box-shadow 280ms ease !important;
+  }
 }
 
 @media print {
   html, body { background: #fff; }
-  .print-hide, .sidebar, .topbar, .toast-stack { display: none !important; }
+  .print-hide, .skip-link, .back, .sidebar, .topbar, .toast-stack { display: none !important; }
   .app { display: block !important; height: auto !important; }
   .main { overflow: visible !important; height: auto !important; }
 }

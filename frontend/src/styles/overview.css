@@ -5,7 +5,7 @@
 
 .bento {
   display: grid;
-  grid-template-columns: repeat(16, minmax(0, 0.5fr)) repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(16, minmax(0, 0.5fr)) repeat(4, minmax(68px, 1fr));
   grid-template-rows: fit-content(60%) minmax(0, 1fr) minmax(0, 0.85fr);
   gap: var(--gap);
   height: 100%;
@@ -34,13 +34,28 @@
 .chart-tick { fill: var(--ink-3); font-size: 11.5px; font-variant-numeric: tabular-nums; }
 .chart-line { fill: none; stroke: var(--data); stroke-width: 2.25; stroke-linecap: round; stroke-linejoin: round; }
 @media screen and (prefers-reduced-motion: no-preference) {
-  .chart-series { animation: chart-reveal 620ms var(--ease) backwards; }
+  .chart-series { animation: chart-reveal 720ms var(--smooth) backwards; }
 }
 @keyframes chart-reveal { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
 .chart-ghost { fill: none; stroke: var(--wash-strong); stroke-width: 2; stroke-dasharray: 6 6; }
 .chart-cursor line { stroke: var(--ink-3); stroke-width: 1; }
 .chart-cursor circle { fill: var(--surface); stroke: var(--data); stroke-width: 2.5; }
+.chart-now { opacity: 0; }
+.chart-now[data-shown="true"] { opacity: 1; }
+.chart-now[data-shown="false"] .chart-now-pulse { animation: none; }
 .chart-now circle { fill: var(--data); }
+/* An alert on the timeline. The dot is small, the button around it is not. */
+.chart-pin { position: absolute; z-index: 2; top: 2px; left: -12px; display: grid; place-items: center; width: 24px; height: 24px; }
+.chart-pin i { width: 8px; height: 8px; border-radius: 50%; background: var(--pin); box-shadow: 0 0 0 2px var(--surface); transition: transform var(--spring-time) var(--spring); }
+.chart-pin:hover i { transform: scale(1.5); }
+.chart-pin:active i { transform: scale(1.15); transition-duration: 70ms; }
+.chart-pin[data-severity="high"] { --pin: var(--high); }
+.chart-pin[data-severity="medium"] { --pin: var(--medium); }
+.chart-pin[data-severity="low"] { --pin: var(--low); }
+@media screen and (prefers-reduced-motion: no-preference) {
+  .chart-pin { transition: transform var(--smooth-time) var(--smooth); }
+  .chart-tip { animation: block-fade 120ms ease-out; }
+}
 .chart-now-pulse { transform-box: fill-box; transform-origin: center; animation: pulse 2s var(--ease) infinite; }
 @keyframes pulse { from { transform: scale(1); opacity: 0.5; } to { transform: scale(3.2); opacity: 0; } }
 .chart-hit { position: absolute; cursor: crosshair; touch-action: pan-y; border-radius: var(--r-xs); }
@@ -97,7 +112,7 @@
 }
 .session-running-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; }
 .session-running-status { display: flex; align-items: center; min-inline-size: 0; margin-inline-start: 8px; font-size: 15px; line-height: 1.3; }
-.session-running-status strong { font-weight: 650; overflow-wrap: anywhere; }
+.session-running-status strong { font-weight: 650; }
 .session-elapsed { flex: none; text-align: end; }
 .session-elapsed dt, .session-running-details dt { color: var(--ink-2); font-size: 11px; }
 .session-elapsed dd { font-size: 18px; font-weight: 650; line-height: 1.15; white-space: nowrap; }
@@ -110,7 +125,7 @@
   inset-inline-start: -6px;
   border-inline-start: 1px solid var(--line);
 }
-.session-running-details dd { font-size: 12px; font-weight: 550; overflow-wrap: anywhere; }
+.session-running-details dd { font-size: 12px; font-weight: 550; }
 .session-help { display: grid; gap: 6px; color: var(--ink-2); font-size: 12.5px; }
 .command { display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 36px; padding: 0 4px 0 10px; border-radius: var(--r-sm); background: var(--wash); }
 .command code { font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -123,7 +138,9 @@
 .stat { justify-content: space-between; padding: 14px 16px; }
 .stat-link { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: space-between; padding: 14px 16px; border-radius: inherit; }
 .stat-label { display: flex; align-items: center; justify-content: space-between; gap: 6px; color: var(--ink-2); font-size: 12.5px; font-weight: 500; }
-.stat-label svg { color: var(--ink-3); transition: transform 160ms var(--ease); }
+.stat-label > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stat-label em { margin-left: 5px; color: var(--ink-3); font-style: normal; font-weight: 400; }
+.stat-label svg { color: var(--ink-3); transition: transform var(--spring-time) var(--spring); }
 .stat-link:hover .stat-label svg { transform: translate(2px, -2px); color: var(--ink); }
 .stat-value { font-size: clamp(22px, 1.9vw, 28px); font-weight: 650; letter-spacing: -0.03em; line-height: 1.1; }
 .stat-alert .stat-value { color: var(--high); }
@@ -172,6 +189,12 @@
 .route em { color: var(--ink-3); font-style: normal; }
 .proto { display: inline-block; padding: 2px 7px; border-radius: 4px; background: var(--wash); font-size: 11.5px; font-weight: 600; }
 
+.b-packets { container-type: inline-size; }
+@container (max-width: 330px) {
+  .packets :is(th, td):first-child { display: none; }
+  .packets :is(th, td):nth-child(2) { padding-left: 16px; }
+}
+
 /* ---------- Responsive ---------- */
 @media (max-width: 1100px) {
   .b-chart .card-head { flex-wrap: wrap; }
@@ -199,6 +222,8 @@
   .readout-value { font-size: 24px; }
   .stat, .stat-link { padding: 6px; }
   .stat-label { font-size: 11px; }
+  .stat-label em { display: none; }
+  .packets :is(th, td):nth-child(2) { padding-left: 10px !important; }
   .stat-value { font-size: 17px; }
   .b-alerts .card-head { flex-wrap: wrap; }
   .b-packets .card-title { flex-wrap: wrap; }

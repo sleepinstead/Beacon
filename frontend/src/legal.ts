@@ -7,7 +7,7 @@ export const legalPages = [
     sections: [
       ["What Beacon processes", "Live Capture reads packet metadata from the selected interface, including IP addresses, protocols, sizes, and destination ports when available. The app uses these details to summarize traffic and flag patterns. It does not save packet contents. Demo sessions use simulated data."],
       ["SSH authentication logs", "During a live session, Beacon checks local SSH authentication logs for failed logins. A saved SSH alert includes the source IP, time, and failure count. Beacon does not save the raw authentication log or the usernames in it."],
-      ["What stays on this computer", "Beacon stores session summaries, alerts, and capture settings in a local database. The browser stores preferences such as theme and default capture mode, along with the Monitor page’s scroll position for reloads. The local app does not send captured data to a cloud service."],
+      ["What stays on this computer", "Beacon stores session summaries, alerts, capture settings, and the addresses you trust in a local database. The browser stores preferences such as theme and default capture mode, along with the Monitor page’s scroll position for reloads. The local app does not send captured data to a cloud service."],
       ["Your choices", "Start and stop capture from Monitor. In Settings, you can change how long finished sessions are kept and clear recorded data after monitoring stops. You can clear browser preferences through your browser’s site data controls. CSV files and PDFs you save are separate copies."],
     ],
   },
@@ -30,7 +30,7 @@ export const legalPages = [
     sections: [
       ["During a session", "The Monitor page shows recent packets from the active session. Beacon keeps that packet list in memory and saves traffic totals and alerts to the local database."],
       ["After a session", "Open History to review finished sessions and export their data. The default retention setting is 30 days. Beacon checks for expired sessions when the server starts, when a new session begins, and when settings are saved."],
-      ["Clearing recordings", "Stop monitoring, then open Settings and choose Clear database under Storage. This removes saved sessions, traffic summaries, and alerts from Beacon. Delete any exported copies separately if you no longer need them."],
+      ["Clearing recordings", "Stop monitoring, then open Settings and choose Clear database under Storage. This removes saved sessions, traffic summaries, and alerts from Beacon. To remove one session, use its delete button in History. Trusted addresses stay until you remove them under Detection. Delete any exported copies separately if you no longer need them."],
     ],
   },
 ] as const;

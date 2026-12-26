@@ -162,3 +162,15 @@ test("ping alerts count only echo requests for each source in the rolling window
     "alert\t132.000000\techo\t192.0.2.34\t12\t12",
   ]);
 });
+
+test("trusted sources keep their traffic but stop raising alerts", async t => {
+  const { monitor, storage } = await fixture(t);
+  storage.trust("192.0.2.31");
+  const session = await monitor.serial(() => monitor.start("demo"));
+  const time = Date.now() / 1000;
+  await monitor.serial(() => monitor.process(monitor.current, [`scenario\tports\t${time}`, `scenario\techo\t${time}`]));
+  assert.deepEqual(storage.searchAlerts({}).alerts.map(alert => alert.source), ["192.0.2.34"]);
+  assert.ok(storage.summary(session.id, "all", []).sources.some(row => row.source === "192.0.2.31"));
+  const ids = monitor.recent(session.id).map(packet => packet.id);
+  assert.equal(new Set(ids).size, ids.length);
+});

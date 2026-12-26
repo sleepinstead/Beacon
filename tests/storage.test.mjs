@@ -179,3 +179,52 @@ test("retention preserves a session until all of its exports release it", t => {
   storage.cleanup(1);
   assert.throws(() => storage.session(id), { status: 404 });
 });
+
+test("alert search filters, sorts and counts every match beyond the returned page", t => {
+  const storage = new Storage(":memory:");
+  t.after(() => storage.db.close());
+  const first = storage.start("demo", 30);
+  const second = storage.start("demo", 30);
+  storage.writeBatch(first, [], [[900, "echo", "192.0.2.1", 12, 12], [1000, "ssh", "192.0.2.2", 5, 5], [2000, "ports", "192.0.2.1", 12, 12]]);
+  storage.writeBatch(second, [], [[3000, "ports", "198.51.100.9", 12, 12]]);
+  const page = storage.searchAlerts({ limit: 2 });
+  assert.equal(page.total, 4);
+  assert.deepEqual(page.alerts.map(alert => alert.ts), [3000, 2000]);
+  assert.deepEqual(storage.searchAlerts({ sort: "risk" }).alerts.map(alert => alert.score), [85, 65, 65, 25]);
+  assert.deepEqual(storage.searchAlerts({ sort: "severity", ascending: true }).alerts.map(alert => alert.severity), ["low", "medium", "medium", "high"]);
+  assert.equal(storage.searchAlerts({ query: "PORT SCAN" }).total, 2);
+  assert.equal(storage.searchAlerts({ query: "192.0.2.1", severity: "medium", session: first }).total, 1);
+  assert.equal(storage.searchAlerts({ query: "%" }).total, 0);
+  assert.deepEqual(storage.searchAlerts({ session: first }).timeline.map(row => [row.ts, row.severity, row.count]),
+    [[900, "high", 1], [900, "low", 1], [1800, "medium", 1]]);
+});
+
+test("trusted addresses match equivalent IPv6 spellings and survive clearing sessions", t => {
+  const storage = new Storage(":memory:");
+  t.after(() => storage.db.close());
+  storage.trust(" 2001:0DB8:0:0:0:0:0:1 ");
+  storage.trust("2001:db8::1");
+  assert.equal(storage.trusted().length, 1);
+  assert.equal(storage.isTrusted("2001:db8::1"), true);
+  assert.equal(storage.isTrusted("192.0.2.1"), false);
+  assert.throws(() => storage.trust("fe80::1%en0"), /valid IPv4 or IPv6/);
+  storage.clearSessions();
+  assert.equal(storage.isTrusted("2001:db8::1"), true);
+  storage.untrust("2001:DB8::1");
+  assert.equal(storage.isTrusted("2001:db8::1"), false);
+});
+
+test("deleting a session removes only its records and respects a running export", t => {
+  const storage = new Storage(":memory:");
+  t.after(() => storage.db.close());
+  const kept = storage.start("demo", 30);
+  const removed = storage.start("demo", 30);
+  for (const id of [kept, removed]) storage.writeBatch(id, [[100, "TCP", "192.0.2.1", 1, 60]], [[100, "ssh", "192.0.2.1", 5, 5]]);
+  const release = storage.protectSession(removed);
+  assert.throws(() => storage.deleteSession(removed), /export/);
+  release();
+  storage.deleteSession(removed);
+  assert.deepEqual(storage.sessions().map(session => session.id), [kept]);
+  assert.equal(storage.searchAlerts({}).total, 1);
+  assert.throws(() => storage.deleteSession(removed), /not found/);
+});
